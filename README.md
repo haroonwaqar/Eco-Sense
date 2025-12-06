@@ -1,51 +1,182 @@
-# 🌱 Eco Sense - Environmental Monitoring & Analytics
+# EcoSense 🌱
 
-A full-stack real-time environmental monitoring and analytics platform that displays air quality, weather data, and historical environmental trends.
+> A comprehensive real-time environmental monitoring and analytics platform for tracking air quality, weather conditions, and environmental trends across multiple cities.
 
-## 🚀 Features
+[![TypeScript](https://img.shields.io/badge/TypeScript-007ACC?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Next.js](https://img.shields.io/badge/Next.js-000000?style=flat-square&logo=next.js&logoColor=white)](https://nextjs.org/)
+[![Node.js](https://img.shields.io/badge/Node.js-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-316192?style=flat-square&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
+[![Prisma](https://img.shields.io/badge/Prisma-2D3748?style=flat-square&logo=prisma&logoColor=white)](https://www.prisma.io/)
 
-- **Real-Time Dashboard**: Live weather and AQI data with auto-refresh every 10 minutes
-- **Historical Analytics**: View trends and patterns with interactive charts
-- **Multi-City Support**: Monitor multiple cities simultaneously
-- **Color-Coded AQI**: Visual indicators for air quality levels
-- **Responsive Design**: Beautiful UI built with Tailwind CSS and shadcn/ui
+## 📋 Table of Contents
 
-## 🛠️ Tech Stack
+- [Overview](#-overview)
+- [Features](#-features)
+- [Technology Stack](#-technology-stack)
+- [Architecture](#-architecture)
+- [Getting Started](#-getting-started)
+- [API Documentation](#-api-documentation)
+- [Project Structure](#-project-structure)
+- [Configuration](#-configuration)
+- [Deployment](#-deployment)
+- [Contributing](#-contributing)
+- [License](#-license)
+
+---
+
+## 🌟 Overview
+
+EcoSense is a full-stack environmental monitoring platform that provides real-time and historical insights into air quality (AQI), temperature, humidity, and rainfall data. Built with modern web technologies, it offers an intuitive interface for tracking environmental conditions across multiple cities with automatic alerting for hazardous conditions.
+
+### Key Capabilities
+
+- **Real-Time Monitoring**: Live environmental data with automatic refresh every 60 seconds
+- **Multi-City Support**: Monitor and compare environmental conditions across 18+ cities worldwide
+- **Intelligent Alerts**: Automated detection and notification system for hazardous environmental conditions
+- **Historical Analytics**: Comprehensive data visualization with customizable time ranges (7 days to 1 year)
+- **User Feedback System**: Integrated feedback mechanism for continuous improvement
+- **Reliability Features**: Built-in error handling, stale data detection, and system failure logging
+
+---
+
+## ✨ Features
+
+### 🏠 Real-Time Dashboard
+
+- Live environmental metrics display (AQI, Temperature, Humidity, Rainfall)
+- Color-coded status indicators (Safe, Moderate, Unhealthy, Hazardous)
+- Auto-refresh functionality with manual refresh option
+- Data status indicators (Live/Stale/Error)
+- Responsive design for desktop and mobile devices
+
+### 🚨 Alert & Notification System
+
+- Automatic detection of hazardous environmental conditions
+- Sticky alert banners with severity-based styling
+- Alert acknowledgment and management
+- Comprehensive alert history with timeline view
+- Threshold-based alerting for:
+  - Air Quality Index (AQI)
+  - Temperature extremes
+  - Humidity levels
+  - Rainfall intensity
+
+### 📊 Historical Data Analytics
+
+- Interactive line charts for all environmental metrics
+- Tabbed interface for easy navigation (AQI, Temperature, Humidity, Rainfall)
+- Flexible time range selection (7 days, 30 days, 90 days, 6 months, 1 year)
+- Dynamic date formatting based on selected range
+- CSV export functionality for data analysis
+- Hover tooltips with detailed information
+
+### 💬 User Feedback System
+
+- Intuitive feedback form with emoji-based satisfaction rating
+- Optional user identification (name, email)
+- Feedback status tracking
+- Database-backed feedback storage
+
+### 🔧 Reliability & Risk Handling
+
+- Automatic retry logic with exponential backoff
+- Fallback API data handling
+- Stale data detection and warnings
+- Comprehensive error logging
+- System failure tracking and reporting
+
+---
+
+## 🛠️ Technology Stack
 
 ### Frontend
-- **Next.js 14** (React)
-- **Tailwind CSS** for styling
-- **shadcn/ui** for UI components
-- **Recharts** for data visualization
-- **TypeScript** for type safety
+
+| Technology | Purpose | Version |
+|------------|---------|---------|
+| **Next.js** | React framework with SSR/SSG | 14.x |
+| **TypeScript** | Type-safe JavaScript | Latest |
+| **Tailwind CSS** | Utility-first CSS framework | Latest |
+| **shadcn/ui** | High-quality component library | Latest |
+| **Recharts** | Composable charting library | Latest |
+| **Lucide React** | Icon library | Latest |
 
 ### Backend
-- **Node.js** with Express
-- **PostgreSQL** database
-- **Prisma ORM** for database management
-- **node-cron** for scheduled data collection
 
-### APIs
-- **OpenWeather API** for weather data
-- **AQICN API** for air quality data
+| Technology | Purpose | Version |
+|------------|---------|---------|
+| **Node.js** | JavaScript runtime | 18+ |
+| **Express.js** | Web application framework | Latest |
+| **PostgreSQL** | Relational database | Latest |
+| **Prisma ORM** | Next-generation ORM | Latest |
+| **node-cron** | Task scheduler | Latest |
 
-## 📋 Prerequisites
+### External APIs
 
-- Node.js 18+ and npm/yarn
-- PostgreSQL database
-- OpenWeather API key ([Get one here](https://openweathermap.org/api))
-- AQICN API token (optional, demo token works for development)
+- **OpenWeather API**: Weather data (temperature, humidity, rainfall, conditions)
+- **AQICN API**: Air Quality Index data
+- **Open-Meteo API**: Historical weather data (free alternative)
+
+---
+
+## 🏗️ Architecture
+
+```
+┌─────────────────┐         ┌──────────────────┐         ┌──────────────┐
+│                 │         │                  │         │              │
+│   Frontend      │────────▶│   Backend API    │────────▶│  PostgreSQL  │
+│   (Next.js)     │         │   (Express.js)   │         │   Database   │
+│                 │         │                  │         │              │
+└─────────────────┘         └──────────────────┘         └──────────────┘
+         │                           │
+         │                           │
+         │                           ▼
+         │                  ┌──────────────────┐
+         │                  │                  │
+         │                  │  External APIs   │
+         │                  │  (OpenWeather,   │
+         │                  │   AQICN)         │
+         │                  │                  │
+         │                  └──────────────────┘
+         │
+         ▼
+┌─────────────────┐
+│                 │
+│  Scheduled Jobs │
+│   (node-cron)   │
+│                 │
+└─────────────────┘
+```
+
+### Data Flow
+
+1. **Data Collection**: Scheduled cron jobs fetch environmental data from external APIs every 10 minutes
+2. **Data Storage**: Collected data is stored in PostgreSQL with Prisma ORM
+3. **Alert Detection**: Automatic analysis triggers alerts for hazardous conditions
+4. **API Serving**: Express.js API serves data to the frontend
+5. **UI Rendering**: Next.js frontend displays data with real-time updates
+
+---
 
 ## 🚀 Getting Started
 
-### 1. Clone the Repository
+### Prerequisites
+
+- **Node.js** 18.0 or higher
+- **npm** or **yarn** package manager
+- **PostgreSQL** database (local or cloud-hosted like Supabase)
+- **OpenWeather API Key** ([Get one here](https://openweathermap.org/api))
+- **AQICN API Token** (optional, demo token available for development)
+
+### Installation
+
+#### 1. Clone the Repository
 
 ```bash
-git clone <your-repo-url>
+git clone <repository-url>
 cd ECOSENSE
 ```
 
-### 2. Backend Setup
+#### 2. Backend Setup
 
 ```bash
 cd backend
@@ -53,30 +184,23 @@ cd backend
 # Install dependencies
 npm install
 
-# Copy environment file
+# Create environment file
 cp .env.example .env
 
-# Edit .env and add your configuration:
-# - DATABASE_URL (PostgreSQL connection string)
-# - OPENWEATHER_API_KEY
-# - AQICN_API_KEY (optional)
-# - PORT (default: 5000)
-# - CITIES (comma-separated list)
+# Configure environment variables (see Configuration section)
+# Edit .env file with your settings
 
-# Generate Prisma client
+# Generate Prisma Client
 npm run prisma:generate
 
 # Run database migrations
 npm run prisma:migrate
 
-# Start the server (development)
+# Start development server
 npm run dev
-
-# Or start in production
-npm start
 ```
 
-### 3. Frontend Setup
+#### 3. Frontend Setup
 
 ```bash
 cd frontend
@@ -84,57 +208,61 @@ cd frontend
 # Install dependencies
 npm install
 
-# Copy environment file
+# Create environment file
 cp .env.example .env.local
 
-# Edit .env.local and set:
-# NEXT_PUBLIC_API_URL=http://localhost:5000
+# Configure environment variables
+# Set NEXT_PUBLIC_API_URL=http://localhost:5000
 
 # Start development server
 npm run dev
 ```
 
-### 4. Access the Application
+#### 4. Access the Application
 
-- Frontend: http://localhost:3000
-- Backend API: http://localhost:5000
-- API Health Check: http://localhost:5000/health
+- **Frontend**: http://localhost:3000
+- **Backend API**: http://localhost:5000
+- **API Health Check**: http://localhost:5000/health
 
-## 📁 Project Structure
+---
+
+## 📡 API Documentation
+
+### Base URL
 
 ```
-ECOSENSE/
-├── backend/
-│   ├── prisma/
-│   │   └── schema.prisma          # Database schema
-│   ├── routes/
-│   │   └── environment.js          # API routes
-│   ├── services/
-│   │   └── environmentService.js   # API integration logic
-│   ├── server.js                   # Express server
-│   └── package.json
-│
-├── frontend/
-│   ├── app/
-│   │   ├── page.tsx                # Dashboard page
-│   │   ├── analytics/
-│   │   │   └── page.tsx            # Analytics page
-│   │   ├── layout.tsx              # Root layout
-│   │   └── globals.css             # Global styles
-│   ├── components/
-│   │   └── ui/                     # shadcn/ui components
-│   ├── lib/
-│   │   ├── api.ts                  # API client
-│   │   └── utils.ts                # Utility functions
-│   └── package.json
-│
-└── README.md
+Development: http://localhost:5000
+Production: https://your-api-domain.com
 ```
 
-## 🔌 API Endpoints
+### Endpoints
 
-### GET `/api/environment?city=Lahore`
-Fetches current environmental data for a city.
+#### Health Check
+
+```http
+GET /health
+```
+
+Returns the health status of the API server.
+
+**Response:**
+```json
+{
+  "status": "ok",
+  "timestamp": "2024-01-15T10:00:00Z"
+}
+```
+
+#### Get Current Environmental Data
+
+```http
+GET /api/environment?city={cityName}
+```
+
+Fetches the latest environmental data for a specified city.
+
+**Parameters:**
+- `city` (query, required): City name (e.g., "Lahore", "New York", "Tokyo")
 
 **Response:**
 ```json
@@ -144,130 +272,380 @@ Fetches current environmental data for a city.
     "id": 1,
     "city": "Lahore",
     "temperature": 25.5,
-    "humidity": 65,
+    "humidity": 65.0,
     "aqi": 120,
+    "rainfall": 0.0,
     "condition": "Clear",
     "timestamp": "2024-01-15T10:00:00Z",
-    "aqiStatus": "unhealthy-sensitive",
-    "aqiColor": "#FF7E00"
-  }
+    "isStale": false
+  },
+  "timestamp": "2024-01-15T10:00:00Z"
 }
 ```
 
-### GET `/api/environment/history?city=Lahore&range=7d`
-Fetches historical environmental data.
+#### Get Historical Data
 
-**Query Parameters:**
-- `city`: City name (default: "Lahore")
-- `range`: Time range (e.g., "7d", "30d", "90d")
+```http
+GET /api/environment/history?city={cityName}&range={timeRange}
+```
+
+Retrieves historical environmental data with summary statistics.
+
+**Parameters:**
+- `city` (query, optional): City name (default: "Lahore")
+- `range` (query, optional): Time range - "7d", "30d", "90d", "180d", "365d" (default: "7d")
 
 **Response:**
 ```json
 {
   "success": true,
-  "data": [...],
+  "data": [
+    {
+      "id": 1,
+      "city": "Lahore",
+      "temperature": 25.5,
+      "humidity": 65.0,
+      "aqi": 120,
+      "rainfall": 0.0,
+      "timestamp": "2024-01-15T10:00:00Z"
+    }
+  ],
   "summary": {
     "averageAQI": 115,
     "averageTemperature": 24.3,
+    "averageRainfall": 0.5,
     "totalReadings": 1008,
     "period": "7 days"
   }
 }
 ```
 
-## 🗄️ Database Schema
+#### Get Alerts
 
-```prisma
-model EnvironmentalData {
-  id          Int      @id @default(autoincrement())
-  city        String
-  temperature Float
-  humidity    Float
-  aqi         Int
-  condition   String
-  timestamp   DateTime @default(now())
+```http
+GET /api/alerts?city={cityName}&hours={hours}
+```
 
-  @@index([city])
-  @@index([timestamp])
+Retrieves environmental alerts for a specified city.
+
+**Parameters:**
+- `city` (query, optional): City name (default: "Lahore")
+- `hours` (query, optional): Hours of history to retrieve (default: 24)
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": 1,
+      "city": "Lahore",
+      "alertType": "aqi",
+      "severity": "hazardous",
+      "message": "High AQI Alert: Outdoor exposure not advised!",
+      "value": 250,
+      "threshold": 200,
+      "timestamp": "2024-01-15T10:00:00Z",
+      "acknowledged": false
+    }
+  ]
 }
 ```
 
-## 🔄 Scheduled Data Collection
+#### Acknowledge Alert
 
-The backend automatically collects and stores environmental data every 10 minutes using `node-cron`. The cities to monitor can be configured in the `.env` file:
-
-```
-CITIES=Lahore,Karachi,Islamabad
+```http
+POST /api/alerts/:id/acknowledge
 ```
 
-## 🚢 Deployment
+Marks an alert as acknowledged.
 
-### Frontend (Vercel)
+**Parameters:**
+- `id` (path, required): Alert ID
 
-1. Push your code to GitHub
-2. Import project in Vercel
-3. Set environment variable: `NEXT_PUBLIC_API_URL`
-4. Deploy
-
-### Backend (Render)
-
-1. Create a new Web Service on Render
-2. Connect your GitHub repository
-3. Set build command: `cd backend && npm install && npm run prisma:generate`
-4. Set start command: `cd backend && npm start`
-5. Add environment variables from `.env`
-6. Set up PostgreSQL database on Render
-7. Run migrations: `npm run prisma:migrate`
-
-## 📝 Environment Variables
-
-### Backend (.env)
-```
-DATABASE_URL=postgresql://user:password@host:5432/dbname
-OPENWEATHER_API_KEY=your_key_here
-AQICN_API_KEY=demo
-PORT=5000
-CITIES=Lahore,Karachi,Islamabad
+**Response:**
+```json
+{
+  "success": true,
+  "message": "Alert acknowledged successfully"
+}
 ```
 
-### Frontend (.env.local)
+#### Submit Feedback
+
+```http
+POST /api/feedback
 ```
-NEXT_PUBLIC_API_URL=http://localhost:5000
+
+Submits user feedback.
+
+**Request Body:**
+```json
+{
+  "rating": 5,
+  "comment": "Great platform!",
+  "email": "user@example.com"
+}
 ```
 
-## 🎨 Features in Detail
-
-### Dashboard
-- Real-time weather and AQI display
-- Color-coded AQI indicators
-- Auto-refresh every 10 minutes
-- Manual refresh button
-- City selector
-- AQI scale reference
-
-### Analytics
-- Temperature trend charts
-- AQI trend charts
-- Combined comparison views
-- Humidity bar charts
-- Summary statistics
-- Customizable time ranges (7d, 30d, 90d)
-
-## 🤝 Contributing
-
-Contributions are welcome! Please feel free to submit a Pull Request.
-
-## 📄 License
-
-This project is open source and available under the MIT License.
-
-## 🙏 Acknowledgments
-
-- OpenWeather API for weather data
-- AQICN for air quality data
-- shadcn/ui for beautiful UI components
-- Recharts for data visualization
+**Response:**
+```json
+{
+  "success": true,
+  "message": "Feedback submitted successfully",
+  "data": {
+    "id": 1,
+    "rating": 5,
+    "comment": "Great platform!",
+    "timestamp": "2024-01-15T10:00:00Z"
+  }
+}
+```
 
 ---
 
-Made with ❤️ for environmental awareness
+## 📁 Project Structure
+
+```
+ECOSENSE/
+├── backend/
+│   ├── prisma/
+│   │   ├── migrations/              # Database migration files
+│   │   └── schema.prisma            # Prisma schema definition
+│   ├── routes/
+│   │   ├── alerts.js                # Alert management routes
+│   │   ├── environment.js           # Environmental data routes
+│   │   └── feedback.js              # Feedback routes
+│   ├── services/
+│   │   ├── alertService.js          # Alert detection logic
+│   │   ├── environmentService.js    # API integration & data fetching
+│   │   ├── historicalDataService.js # Historical data population
+│   │   └── reliabilityService.js    # Error handling & retry logic
+│   ├── server.js                    # Express server setup
+│   ├── package.json
+│   └── .env.example
+│
+├── frontend/
+│   ├── app/
+│   │   ├── alerts/
+│   │   │   └── page.tsx             # Alerts page
+│   │   ├── feedback/
+│   │   │   └── page.tsx             # Feedback page
+│   │   ├── history/
+│   │   │   └── page.tsx             # Historical analytics page
+│   │   ├── layout.tsx               # Root layout
+│   │   ├── page.tsx                 # Dashboard (home page)
+│   │   └── globals.css              # Global styles
+│   ├── components/
+│   │   ├── AlertBanner.tsx          # Alert notification component
+│   │   ├── DataStatusChip.tsx       # Data status indicator
+│   │   ├── FeedbackForm.tsx         # Feedback form component
+│   │   ├── LiveStatCard.tsx         # Stat card component
+│   │   ├── TopNavigation.tsx        # Navigation bar
+│   │   └── ui/                      # shadcn/ui components
+│   ├── lib/
+│   │   ├── api.ts                   # API client functions
+│   │   └── utils.ts                 # Utility functions
+│   ├── package.json
+│   └── .env.example
+│
+├── README.md                         # This file
+├── SETUP.md                          # Detailed setup guide
+└── .gitignore
+```
+
+---
+
+## ⚙️ Configuration
+
+### Backend Environment Variables
+
+Create a `.env` file in the `backend/` directory:
+
+```env
+# Database Configuration
+DATABASE_URL=postgresql://user:password@localhost:5432/ecosense?schema=public
+
+# API Keys
+OPENWEATHER_API_KEY=your_openweather_api_key_here
+AQICN_API_KEY=demo  # Optional: demo token works for development
+
+# Server Configuration
+PORT=5000
+NODE_ENV=development
+
+# Data Collection Configuration
+CITIES=Lahore,Karachi,Islamabad,London,New York,Tokyo
+```
+
+### Frontend Environment Variables
+
+Create a `.env.local` file in the `frontend/` directory:
+
+```env
+# API Configuration
+NEXT_PUBLIC_API_URL=http://localhost:5000
+```
+
+### Supported Cities
+
+The platform supports monitoring for the following cities (and more):
+
+- Lahore, Karachi, Islamabad
+- London, New York, Tokyo
+- Paris, Delhi, Mumbai
+- Dubai, Singapore, Sydney
+- Melbourne, Beijing, Shanghai
+- Los Angeles, Chicago, Toronto
+- Bangalore
+
+Add more cities by including them in the `CITIES` environment variable.
+
+---
+
+## 🚢 Deployment
+
+### Frontend Deployment (Vercel - Recommended)
+
+1. **Push to GitHub**: Ensure your code is in a GitHub repository
+
+2. **Import to Vercel**:
+   - Go to [vercel.com](https://vercel.com)
+   - Click "New Project"
+   - Import your repository
+
+3. **Configure Environment Variables**:
+   - Add `NEXT_PUBLIC_API_URL` pointing to your backend API
+
+4. **Deploy**: Vercel will automatically deploy on every push to main branch
+
+**Build Settings:**
+- Framework Preset: Next.js
+- Build Command: `npm run build` (default)
+- Output Directory: `.next` (default)
+
+### Backend Deployment (Render/Railway)
+
+#### Option 1: Render
+
+1. **Create Web Service**:
+   - Go to [render.com](https://render.com)
+   - Create new "Web Service"
+   - Connect your GitHub repository
+
+2. **Configure Build Settings**:
+   - **Build Command**: `cd backend && npm install && npm run prisma:generate`
+   - **Start Command**: `cd backend && npm start`
+   - **Environment**: Node
+
+3. **Add Environment Variables**:
+   - Copy all variables from `backend/.env`
+   - Add to Render's environment variables section
+
+4. **Set Up PostgreSQL Database**:
+   - Create new PostgreSQL database on Render
+   - Copy connection string to `DATABASE_URL`
+   - Run migrations: `npm run prisma:migrate`
+
+#### Option 2: Railway
+
+1. Create new project on [railway.app](https://railway.app)
+2. Connect GitHub repository
+3. Add PostgreSQL service
+4. Configure environment variables
+5. Deploy
+
+### Database Migration
+
+After deployment, run database migrations:
+
+```bash
+cd backend
+npm run prisma:migrate
+```
+
+### Health Checks
+
+Configure health check endpoints:
+- Backend: `/health`
+- Frontend: `/` (root route)
+
+---
+
+## 🧪 Testing
+
+### Manual Testing Checklist
+
+- [ ] Dashboard loads and displays data correctly
+- [ ] All navigation links work
+- [ ] Alert banners appear for hazardous conditions
+- [ ] Historical charts render correctly
+- [ ] CSV export functionality works
+- [ ] Feedback form submission works
+- [ ] Mobile responsive design works
+- [ ] Error states display properly
+
+### Running Tests
+
+```bash
+# Backend tests (if implemented)
+cd backend
+npm test
+
+# Frontend tests (if implemented)
+cd frontend
+npm test
+```
+
+---
+
+## 🤝 Contributing
+
+Contributions are welcome! Please follow these steps:
+
+1. **Fork the repository**
+2. **Create a feature branch**: `git checkout -b feature/amazing-feature`
+3. **Commit your changes**: `git commit -m 'Add some amazing feature'`
+4. **Push to the branch**: `git push origin feature/amazing-feature`
+5. **Open a Pull Request**
+
+### Development Guidelines
+
+- Follow existing code style and conventions
+- Write clear commit messages
+- Add comments for complex logic
+- Update documentation for new features
+- Test thoroughly before submitting PR
+
+---
+
+## 📄 License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+---
+
+## 🙏 Acknowledgments
+
+- [OpenWeather API](https://openweathermap.org/api) - Weather data provider
+- [AQICN](http://aqicn.org/api/) - Air quality data provider
+- [Open-Meteo](https://open-meteo.com/) - Free historical weather data
+- [shadcn/ui](https://ui.shadcn.com/) - Beautiful UI components
+- [Recharts](https://recharts.org/) - Data visualization library
+- [Prisma](https://www.prisma.io/) - Next-generation ORM
+
+---
+
+## 📞 Support
+
+For questions, issues, or contributions:
+
+- Open an issue on GitHub
+- Check the [documentation](SETUP.md)
+- Review the [FAQ](#) (coming soon)
+
+---
+
+**Built with ❤️ for environmental awareness**
+
+*Making environmental data accessible, understandable, and actionable.*

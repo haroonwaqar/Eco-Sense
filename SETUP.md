@@ -57,7 +57,7 @@ npm run dev
 
 1. The backend will automatically start collecting data every 10 minutes
 2. Visit the dashboard to see real-time data
-3. Check the Analytics page for historical trends
+3. Check the History page for historical trends and analytics
 
 ## Troubleshooting
 

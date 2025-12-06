@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'Eco Sense - Environmental Monitoring',
+  title: 'EcoSense - Environmental Monitoring',
   description: 'Real-time environmental monitoring and analytics platform',
 }
 

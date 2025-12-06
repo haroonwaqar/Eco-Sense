@@ -11,7 +11,9 @@ Next.js 14 application with TypeScript, Tailwind CSS, and Recharts.
 ## Pages
 
 - `/` - Real-time dashboard
-- `/analytics` - Historical data and charts
+- `/history` - Historical data and charts with tabbed interface
+- `/alerts` - Environmental alerts and warnings
+- `/feedback` - User feedback form
 
 ## Build
 

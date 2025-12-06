@@ -36,8 +36,8 @@ async function main() {
     });
     
     console.log(`\n✅ Total: ${totalRecords} historical records stored`);
-    console.log('\n💡 You can now view historical data in the Analytics page!');
-    console.log('   http://localhost:3000/analytics\n');
+    console.log('\n💡 You can now view historical data in the History page!');
+    console.log('   http://localhost:3000/history\n');
     
   } catch (error) {
     console.error('❌ Error:', error.message);

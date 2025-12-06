@@ -34,7 +34,7 @@ async function collectSampleData() {
     console.log('   - Data is automatically collected every 10 minutes');
     console.log('   - Visit the dashboard to manually collect data');
     console.log('   - Run this script multiple times to build up historical data');
-    console.log('   - Check Analytics page to view historical trends');
+    console.log('   - Check History page to view historical trends');
     
   } catch (error) {
     console.error('❌ Error collecting data:', error);
