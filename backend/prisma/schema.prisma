@@ -10,17 +10,54 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// Rainfall in mm (optional, may not always be available)
+// Mark if data is older than threshold
 model EnvironmentalData {
   id          Int      @id @default(autoincrement())
   city        String
   temperature Float
   humidity    Float
   aqi         Int
+  rainfall    Float?
   condition   String
   timestamp   DateTime @default(now())
+  isStale     Boolean  @default(false)
 
   @@index([city])
   @@index([timestamp])
+}
+
+// Alert types: 'aqi', 'temperature', 'humidity', 'rainfall'
+// Severity levels: 'warning', 'critical', 'hazardous'
+model Alert {
+  id          Int      @id @default(autoincrement())
+  city        String
+  alertType   String
+  severity    String
+  message     String
+  value       Float
+  threshold   Float
+  timestamp   DateTime @default(now())
+  acknowledged Boolean @default(false)
+
+  @@index([city])
+  @@index([timestamp])
+  @@index([alertType])
+}
+
+// Rating: 1-5 stars
+// Status: 'new', 'reviewed', 'resolved'
+model Feedback {
+  id          Int      @id @default(autoincrement())
+  city        String?
+  rating      Int
+  comment     String?
+  email       String?
+  timestamp   DateTime @default(now())
+  status      String   @default("new")
+
+  @@index([timestamp])
+  @@index([status])
 }
 
 

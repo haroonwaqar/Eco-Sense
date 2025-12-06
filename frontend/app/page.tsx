@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { fetchCurrentEnvironment, EnvironmentalData } from '@/lib/api';
-import { Thermometer, Droplets, Wind, RefreshCw, MapPin } from 'lucide-react';
+import { fetchCurrentEnvironment, EnvironmentalData, fetchAlerts, acknowledgeAlert, Alert } from '@/lib/api';
+import { Thermometer, Droplets, Wind, RefreshCw, MapPin, CloudRain } from 'lucide-react';
 import Link from 'next/link';
+import { AlertBanner } from '@/components/AlertBanner';
+import { FeedbackForm } from '@/components/FeedbackForm';
 
 export default function Dashboard() {
   const [data, setData] = useState<EnvironmentalData | null>(null);
@@ -12,6 +14,8 @@ export default function Dashboard() {
   const [error, setError] = useState<string | null>(null);
   const [city, setCity] = useState('Lahore');
   const [lastUpdate, setLastUpdate] = useState<Date | null>(null);
+  const [alerts, setAlerts] = useState<Alert[]>([]);
+  const [loadingAlerts, setLoadingAlerts] = useState(false);
 
   const fetchData = async () => {
     try {
@@ -28,12 +32,37 @@ export default function Dashboard() {
     }
   };
 
+  const fetchAlertsData = async () => {
+    try {
+      setLoadingAlerts(true);
+      const alertsData = await fetchAlerts(city, 24);
+      setAlerts(alertsData);
+    } catch (err) {
+      console.error('Error fetching alerts:', err);
+    } finally {
+      setLoadingAlerts(false);
+    }
+  };
+
   useEffect(() => {
     fetchData();
+    fetchAlertsData();
     // Auto-refresh every 10 minutes
-    const interval = setInterval(fetchData, 10 * 60 * 1000);
+    const interval = setInterval(() => {
+      fetchData();
+      fetchAlertsData();
+    }, 10 * 60 * 1000);
     return () => clearInterval(interval);
   }, [city]);
+
+  const handleAcknowledgeAlert = async (alertId: number) => {
+    try {
+      await acknowledgeAlert(alertId);
+      setAlerts(alerts.filter(a => a.id !== alertId));
+    } catch (err) {
+      console.error('Error acknowledging alert:', err);
+    }
+  };
 
   const getAQIStatus = (aqi: number) => {
     if (aqi <= 50) return { label: 'Good', color: 'text-green-600', bg: 'bg-green-100' };
@@ -93,8 +122,42 @@ export default function Dashboard() {
             <option value="Islamabad">Islamabad</option>
             <option value="London">London</option>
             <option value="New York">New York</option>
+            <option value="Tokyo">Tokyo</option>
+            <option value="Paris">Paris</option>
+            <option value="Delhi">Delhi</option>
+            <option value="Mumbai">Mumbai</option>
+            <option value="Dubai">Dubai</option>
+            <option value="Singapore">Singapore</option>
+            <option value="Sydney">Sydney</option>
+            <option value="Melbourne">Melbourne</option>
+            <option value="Beijing">Beijing</option>
+            <option value="Shanghai">Shanghai</option>
+            <option value="Los Angeles">Los Angeles</option>
+            <option value="Chicago">Chicago</option>
+            <option value="Toronto">Toronto</option>
+            <option value="Bangalore">Bangalore</option>
           </select>
         </div>
+
+        {/* Alert Banners */}
+        {!loadingAlerts && alerts.length > 0 && (
+          <AlertBanner alerts={alerts} onAcknowledge={handleAcknowledgeAlert} />
+        )}
+
+        {/* Stale Data Warning */}
+        {data && data.isStale && (
+          <Card className="mb-6 border-yellow-200 bg-yellow-50">
+            <CardContent className="pt-6">
+              <div className="flex items-center gap-2 text-yellow-800">
+                <RefreshCw className="w-5 h-5" />
+                <div>
+                  <div className="font-semibold">Data may be stale</div>
+                  <div className="text-sm">Last update was more than 30 minutes ago. Please refresh.</div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Loading State */}
         {loading && !data && (
@@ -122,7 +185,7 @@ export default function Dashboard() {
         {/* Data Cards */}
         {data && (
           <>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-6">
               {/* Temperature Card */}
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -170,6 +233,26 @@ export default function Dashboard() {
                       </p>
                     </div>
                   </div>
+                </CardContent>
+              </Card>
+
+              {/* Rainfall Card */}
+              <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">Rainfall</CardTitle>
+                  <CloudRain className="h-4 w-4 text-blue-600" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">
+                    {data.rainfall !== null && data.rainfall !== undefined
+                      ? `${data.rainfall.toFixed(1)}mm`
+                      : 'N/A'}
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {data.rainfall !== null && data.rainfall !== undefined
+                      ? 'Precipitation rate'
+                      : 'No rainfall data'}
+                  </p>
                 </CardContent>
               </Card>
 
@@ -223,13 +306,16 @@ export default function Dashboard() {
 
             {/* Last Update */}
             {lastUpdate && (
-              <div className="flex items-center justify-between text-sm text-gray-500">
+              <div className="flex items-center justify-between text-sm text-gray-500 mb-6">
                 <div className="flex items-center gap-2">
                   <RefreshCw className="w-4 h-4" />
                   <span>Last updated: {lastUpdate.toLocaleTimeString()}</span>
                 </div>
                 <button
-                  onClick={fetchData}
+                  onClick={() => {
+                    fetchData();
+                    fetchAlertsData();
+                  }}
                   disabled={loading}
                   className="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition disabled:opacity-50"
                 >
@@ -238,6 +324,9 @@ export default function Dashboard() {
                 </button>
               </div>
             )}
+
+            {/* Feedback Form */}
+            <FeedbackForm city={city} />
           </>
         )}
       </div>

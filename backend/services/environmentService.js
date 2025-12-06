@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { PrismaClient } from '@prisma/client';
+import { checkAndCreateAlerts } from './alertService.js';
 
 const prisma = new PrismaClient();
 
@@ -24,11 +25,15 @@ async function fetchWeatherData(city) {
       }
     });
     
+    // Get rainfall from rain object if available (OpenWeather provides this)
+    const rainfall = response.data.rain?.['1h'] || response.data.rain?.['3h'] || 0;
+    
     return {
       temperature: response.data.main.temp,
       humidity: response.data.main.humidity,
       condition: response.data.weather[0].main,
-      description: response.data.weather[0].description
+      description: response.data.weather[0].description,
+      rainfall: rainfall
     };
   } catch (error) {
     console.error('Error fetching weather data:', error.message);
@@ -114,14 +119,24 @@ export async function fetchAndStoreEnvironmentalData(city) {
       temperature: weatherData.temperature,
       humidity: weatherData.humidity,
       aqi: aqiData.aqi,
+      rainfall: weatherData.rainfall || 0,
       condition: weatherData.condition,
-      timestamp: new Date()
+      timestamp: new Date(),
+      isStale: false
     };
     
     // Store in database
     const storedData = await prisma.environmentalData.create({
       data: environmentalData
     });
+    
+    // Check for alerts and create them
+    try {
+      await checkAndCreateAlerts(storedData);
+    } catch (error) {
+      console.error('Error checking alerts:', error);
+      // Don't fail the whole operation if alert creation fails
+    }
     
     return {
       ...storedData,

@@ -43,6 +43,7 @@ export default function Analytics() {
     temperature: item.temperature,
     aqi: item.aqi,
     humidity: item.humidity,
+    rainfall: item.rainfall || 0,
   })) || [];
 
   return (
@@ -87,6 +88,20 @@ export default function Analytics() {
               <option value="Islamabad">Islamabad</option>
               <option value="London">London</option>
               <option value="New York">New York</option>
+              <option value="Tokyo">Tokyo</option>
+              <option value="Paris">Paris</option>
+              <option value="Delhi">Delhi</option>
+              <option value="Mumbai">Mumbai</option>
+              <option value="Dubai">Dubai</option>
+              <option value="Singapore">Singapore</option>
+              <option value="Sydney">Sydney</option>
+              <option value="Melbourne">Melbourne</option>
+              <option value="Beijing">Beijing</option>
+              <option value="Shanghai">Shanghai</option>
+              <option value="Los Angeles">Los Angeles</option>
+              <option value="Chicago">Chicago</option>
+              <option value="Toronto">Toronto</option>
+              <option value="Bangalore">Bangalore</option>
             </select>
           </div>
           <div>
@@ -301,6 +316,32 @@ export default function Analytics() {
                     <Tooltip />
                     <Legend />
                     <Bar dataKey="humidity" fill="#3b82f6" name="Humidity (%)" />
+                  </BarChart>
+                </ResponsiveContainer>
+              </CardContent>
+            </Card>
+
+            {/* Rainfall Chart */}
+            <Card>
+              <CardHeader>
+                <CardTitle>Rainfall Levels</CardTitle>
+                <CardDescription>Precipitation over time</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <ResponsiveContainer width="100%" height={300}>
+                  <BarChart data={chartData}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis 
+                      dataKey="date" 
+                      angle={-45}
+                      textAnchor="end"
+                      height={80}
+                      interval="preserveStartEnd"
+                    />
+                    <YAxis />
+                    <Tooltip />
+                    <Legend />
+                    <Bar dataKey="rainfall" fill="#06b6d4" name="Rainfall (mm)" />
                   </BarChart>
                 </ResponsiveContainer>
               </CardContent>

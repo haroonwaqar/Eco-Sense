@@ -5,6 +5,9 @@ import cron from 'node-cron';
 import { PrismaClient } from '@prisma/client';
 import { fetchAndStoreEnvironmentalData } from './services/environmentService.js';
 import environmentRoutes from './routes/environment.js';
+import alertRoutes from './routes/alerts.js';
+import feedbackRoutes from './routes/feedback.js';
+import { checkAndMarkStaleData } from './services/reliabilityService.js';
 
 dotenv.config();
 
@@ -18,6 +21,8 @@ app.use(express.json());
 
 // Routes
 app.use('/api/environment', environmentRoutes);
+app.use('/api/alerts', alertRoutes);
+app.use('/api/feedback', feedbackRoutes);
 
 // Health check
 app.get('/health', (req, res) => {
@@ -35,6 +40,15 @@ cron.schedule('*/10 * * * *', async () => {
     console.log('Data collection completed');
   } catch (error) {
     console.error('Error in scheduled data collection:', error);
+  }
+});
+
+// Scheduled task: Check and mark stale data every 5 minutes
+cron.schedule('*/5 * * * *', async () => {
+  try {
+    await checkAndMarkStaleData();
+  } catch (error) {
+    console.error('Error checking stale data:', error);
   }
 });
 

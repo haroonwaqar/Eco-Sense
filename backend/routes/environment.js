@@ -59,6 +59,12 @@ router.get('/history', async (req, res) => {
     const avgTemp = historicalData.length > 0
       ? historicalData.reduce((sum, d) => sum + d.temperature, 0) / historicalData.length
       : 0;
+    const avgRainfall = historicalData.length > 0
+      ? historicalData
+          .filter(d => d.rainfall !== null && d.rainfall !== undefined)
+          .reduce((sum, d) => sum + (d.rainfall || 0), 0) / 
+          Math.max(1, historicalData.filter(d => d.rainfall !== null && d.rainfall !== undefined).length)
+      : 0;
     
     res.json({
       success: true,
@@ -66,6 +72,7 @@ router.get('/history', async (req, res) => {
       summary: {
         averageAQI: Math.round(avgAQI),
         averageTemperature: Math.round(avgTemp * 10) / 10,
+        averageRainfall: Math.round(avgRainfall * 10) / 10,
         totalReadings: historicalData.length,
         period: `${days} days`
       }
