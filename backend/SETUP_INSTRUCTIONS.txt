@@ -1,0 +1,77 @@
+================================================================================
+🌱 ECO SENSE - DATABASE SETUP INSTRUCTIONS
+================================================================================
+
+STEP 1: CREATE .ENV FILE
+--------------------------------------------------------------------------------
+Create a file named ".env" in the "backend" folder with the following content:
+
+DATABASE_URL="postgresql://postgres:YOUR_PASSWORD@localhost:5432/ecosense?schema=public"
+OPENWEATHER_API_KEY=your_openweather_api_key_here
+AQICN_API_KEY=demo
+PORT=5000
+CITIES=Lahore,Karachi,Islamabad
+
+IMPORTANT: Replace YOUR_PASSWORD with your actual PostgreSQL password!
+
+
+STEP 2: CREATE THE DATABASE
+--------------------------------------------------------------------------------
+Option A - Using psql (if PostgreSQL is installed):
+  psql -U postgres
+  CREATE DATABASE ecosense;
+  \q
+
+Option B - Using createdb command:
+  createdb ecosense
+
+Option C - Using Docker (if you have Docker):
+  docker run --name ecosense-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=ecosense -p 5432:5432 -d postgres:15
+  Then use: DATABASE_URL="postgresql://postgres:postgres@localhost:5432/ecosense?schema=public"
+
+
+STEP 3: RUN DATABASE MIGRATIONS
+--------------------------------------------------------------------------------
+Open PowerShell or Command Prompt in the backend folder and run:
+
+  npm install
+  npm run prisma:generate
+  npm run prisma:migrate
+
+This will create all the necessary database tables.
+
+
+STEP 4: VERIFY SETUP
+--------------------------------------------------------------------------------
+Run this command to test the database connection:
+
+  npm run setup-database
+
+If successful, you'll see: "✅ Database setup complete!"
+
+
+STEP 5: START THE SERVER
+--------------------------------------------------------------------------------
+  npm run dev
+
+The server will start on http://localhost:5000
+
+
+================================================================================
+TROUBLESHOOTING
+================================================================================
+
+❌ "Connection refused" or "ECONNREFUSED"
+   → PostgreSQL is not running. Start the PostgreSQL service.
+
+❌ "Database does not exist"
+   → Create the database first (see Step 2).
+
+❌ "Authentication failed"
+   → Check your password in DATABASE_URL.
+
+❌ "Prisma Client not generated"
+   → Run: npm run prisma:generate
+
+================================================================================
+
