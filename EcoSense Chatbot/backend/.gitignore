@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+.venv
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Model cache (Hugging Face downloads models to ~/.cache/huggingface)
+# Uncomment if you want to ignore cached models
+# .cache/
+

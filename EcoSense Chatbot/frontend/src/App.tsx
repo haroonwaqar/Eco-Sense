@@ -1,0 +1,143 @@
+import { useState, useRef, useEffect } from 'react'
+import ChatMessage from './components/ChatMessage'
+import MessageInput from './components/MessageInput'
+import LoadingIndicator from './components/LoadingIndicator'
+import { sendMessage } from './services/api'
+import './App.css'
+
+/**
+ * Main App Component
+ * 
+ * This component manages the chat state and coordinates between
+ * the message display, input, and API communication.
+ */
+function App() {
+  // State to store all messages (both user and AI)
+  const [messages, setMessages] = useState<Array<{ role: 'user' | 'ai'; content: string }>>([])
+  
+  // State to track if we're currently waiting for an AI response
+  const [isLoading, setIsLoading] = useState(false)
+  
+  // State to store any error messages
+  const [error, setError] = useState<string | null>(null)
+  
+  // Ref to the messages container - used for auto-scrolling
+  const messagesEndRef = useRef<HTMLDivElement>(null)
+
+  /**
+   * Auto-scroll to bottom when new messages are added
+   * This ensures users always see the latest message
+   */
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }, [messages])
+
+  /**
+   * Handle sending a message to the AI
+   * 
+   * @param message - The user's message text
+   */
+  const handleSendMessage = async (message: string) => {
+    // Don't send empty messages
+    if (!message.trim()) {
+      return
+    }
+
+    // Add user message to the chat immediately
+    const userMessage = { role: 'user' as const, content: message }
+    setMessages(prev => [...prev, userMessage])
+    
+    // Clear any previous errors
+    setError(null)
+    
+    // Set loading state
+    setIsLoading(true)
+
+    try {
+      // Call the API to get AI response
+      const reply = await sendMessage(message)
+      
+      // Add AI response to the chat
+      const aiMessage = { role: 'ai' as const, content: reply }
+      setMessages(prev => [...prev, aiMessage])
+      
+    } catch (err) {
+      // Handle errors gracefully
+      const errorMessage = err instanceof Error ? err.message : 'Failed to get response from AI'
+      setError(errorMessage)
+      console.error('Error sending message:', err)
+      
+      // Optionally add an error message to the chat
+      const errorChatMessage = { 
+        role: 'ai' as const, 
+        content: `Sorry, I encountered an error: ${errorMessage}` 
+      }
+      setMessages(prev => [...prev, errorChatMessage])
+      
+    } finally {
+      // Always clear loading state, even if there was an error
+      setIsLoading(false)
+    }
+  }
+
+  return (
+    <div className="app">
+      <div className="chat-container">
+        {/* Header */}
+        <header className="chat-header">
+          <h1>🌍 EcoSense Climate Assistant</h1>
+          <p className="subtitle">Real-time weather, climate info & alerts for Pakistan</p>
+        </header>
+
+        {/* Messages area - scrollable container */}
+        <div className="messages-container">
+          {/* Show welcome message if no messages yet */}
+          {messages.length === 0 && (
+            <div className="welcome-message">
+              <p>🌍 Welcome to EcoSense Climate Assistant!</p>
+              <p>I can help you with:</p>
+              <ul className="welcome-features">
+                <li>🌤️ Real-time weather for Pakistan cities</li>
+                <li>📊 Climate information and patterns</li>
+                <li>⚠️ Weather alerts and safety tips</li>
+                <li>🌱 Climate change impacts and solutions</li>
+              </ul>
+              <p>Try asking: "What's the weather in Islamabad?" or "Tell me about Pakistan's climate"</p>
+            </div>
+          )}
+
+          {/* Render all messages */}
+          {messages.map((message, index) => (
+            <ChatMessage
+              key={index}
+              role={message.role}
+              content={message.content}
+            />
+          ))}
+
+          {/* Show loading indicator when waiting for AI response */}
+          {isLoading && <LoadingIndicator />}
+
+          {/* Invisible div at the bottom for auto-scrolling */}
+          <div ref={messagesEndRef} />
+        </div>
+
+        {/* Error display (if any) */}
+        {error && (
+          <div className="error-banner">
+            ⚠️ {error}
+          </div>
+        )}
+
+        {/* Message input area */}
+        <MessageInput
+          onSendMessage={handleSendMessage}
+          disabled={isLoading}
+        />
+      </div>
+    </div>
+  )
+}
+
+export default App
+
