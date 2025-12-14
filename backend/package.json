@@ -7,13 +7,20 @@
   "scripts": {
     "start": "node server.js",
     "dev": "nodemon server.js",
+    "build": "prisma generate",
+    "postinstall": "prisma generate",
     "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev",
+    "prisma:migrate": "prisma migrate deploy",
+    "prisma:migrate:dev": "prisma migrate dev",
     "prisma:studio": "prisma studio",
     "setup-database": "node setup-database.js",
     "create-db": "node create-database.js",
     "collect-data": "node collect-sample-data.js",
-    "populate-historical": "node populate-historical.js"
+    "populate-historical": "node populate-historical.js",
+    "populate-1year": "node populate-1year.js",
+    "test:connection": "node test-connection.js",
+    "test:api-keys": "node test-api-keys.js",
+    "test:pmd-alerts": "node scripts/test-pmd-alerts.js"
   },
   "keywords": ["environment", "monitoring", "api"],
   "author": "",
@@ -24,7 +31,8 @@
     "dotenv": "^16.3.1",
     "@prisma/client": "^5.7.1",
     "node-cron": "^3.0.3",
-    "axios": "^1.6.2"
+    "axios": "^1.6.2",
+    "cheerio": "^1.0.0-rc.12"
   },
   "devDependencies": {
     "nodemon": "^3.0.2",

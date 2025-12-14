@@ -8,7 +8,8 @@
 
 // Backend API URL
 // In production, you'd want to use an environment variable
-const API_URL = 'http://localhost:8000'
+// Use port 8001 to match the dev server we run locally.
+const API_URL = 'http://localhost:8001'
 
 /**
  * Send a message to the chat API and get a response
@@ -49,7 +50,7 @@ export async function sendMessage(message: string): Promise<string> {
     // Handle network errors or other exceptions
     if (error instanceof TypeError && error.message.includes('fetch')) {
       throw new Error(
-        'Unable to connect to the server. Make sure the backend is running on http://localhost:8000'
+        'Unable to connect to the server. Make sure the backend is running on http://localhost:8001'
       )
     }
     

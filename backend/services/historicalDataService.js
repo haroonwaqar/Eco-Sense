@@ -1,7 +1,5 @@
 import axios from 'axios';
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import prisma from '../lib/prisma.js';
 
 /**
  * Fetch historical weather data from Open-Meteo API (FREE, no API key required)
@@ -40,7 +38,7 @@ async function fetchHistoricalWeatherData(city, startDate, endDate) {
         longitude: longitude,
         start_date: startDate,
         end_date: endDate,
-        hourly: 'temperature_2m,relative_humidity_2m',
+        hourly: 'temperature_2m,relative_humidity_2m,precipitation,weather_code',
         timezone: 'auto'
       }
     });
@@ -53,6 +51,22 @@ async function fetchHistoricalWeatherData(city, startDate, endDate) {
     console.error(`Error fetching historical weather for ${city}:`, error.message);
     throw error;
   }
+}
+
+/**
+ * Convert WMO weather code to condition string
+ */
+function getWeatherCondition(weatherCode) {
+  // WMO Weather interpretation codes (WW)
+  if (weatherCode === 0) return 'Clear';
+  if (weatherCode <= 3) return 'Partly Cloudy';
+  if (weatherCode <= 48) return 'Cloudy';
+  if (weatherCode <= 67) return 'Rain';
+  if (weatherCode <= 77) return 'Snow';
+  if (weatherCode <= 82) return 'Rain Showers';
+  if (weatherCode <= 86) return 'Snow Showers';
+  if (weatherCode <= 99) return 'Thunderstorm';
+  return 'Unknown';
 }
 
 /**
@@ -108,24 +122,30 @@ export async function populateHistoricalData(city, daysBack = 30) {
     const hourlyData = weatherData.hourly;
     const records = [];
     
-    // Process hourly data (we'll sample every 6 hours to avoid too many records)
-    for (let i = 0; i < hourlyData.time.length; i += 6) {
+    // Process hourly data
+    // For 1 year: sample every 6 hours (4 records per day = ~1,460 records per year)
+    // For shorter periods: sample every 3 hours (8 records per day)
+    const sampleInterval = daysBack > 90 ? 6 : 3;
+    
+    for (let i = 0; i < hourlyData.time.length; i += sampleInterval) {
       const timestamp = new Date(hourlyData.time[i]);
       const temperature = hourlyData.temperature_2m[i];
       const humidity = hourlyData.relative_humidity_2m[i];
-      const aqi = estimateAQIFromWeather(temperature, humidity, 'Clear');
+      const rainfall = hourlyData.precipitation?.[i] || 0;
+      const weatherCode = hourlyData.weather_code?.[i] || 0;
       
-      // Determine weather condition based on temperature and humidity
-      let condition = 'Clear';
-      if (humidity > 80) condition = 'Humid';
-      if (temperature < 10) condition = 'Cold';
-      if (temperature > 30) condition = 'Hot';
+      // Convert weather code to condition string
+      const condition = getWeatherCondition(weatherCode);
+      
+      // Estimate AQI based on weather patterns
+      const aqi = estimateAQIFromWeather(temperature, humidity, condition);
       
       records.push({
         city: city,
         temperature: temperature,
         humidity: humidity,
         aqi: aqi,
+        rainfall: rainfall > 0 ? rainfall : null,
         condition: condition,
         timestamp: timestamp
       });

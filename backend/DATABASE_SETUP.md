@@ -1,6 +1,43 @@
 # Database Setup Guide
 
-## Option 1: Using PostgreSQL (Recommended)
+## Option 1: Using Neon (Recommended - Cloud Database)
+
+Neon is a serverless PostgreSQL database that's perfect for development and production. It's free, fast, and easy to set up.
+
+### Step 1: Create Neon Account
+
+1. Go to [neon.tech](https://neon.tech)
+2. Sign up for a free account
+3. Create a new project
+
+### Step 2: Get Connection String
+
+1. In your Neon dashboard, copy the connection string
+2. It looks like:
+   ```
+   postgresql://neondb_owner:YOUR_PASSWORD@ep-xxxx-xxxx-pooler.region.aws.neon.tech/neondb?sslmode=require&channel_binding=require
+   ```
+
+### Step 3: Configure .env
+
+Add to `backend/.env`:
+```env
+DATABASE_URL="postgresql://neondb_owner:YOUR_PASSWORD@ep-xxxx-xxxx-pooler.region.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
+```
+
+### Step 4: Run Setup
+
+```bash
+cd backend
+npm run create-db
+npm run prisma:migrate
+```
+
+**See [NEON_SETUP.md](./NEON_SETUP.md) for detailed instructions.**
+
+---
+
+## Option 2: Using Local PostgreSQL
 
 ### Step 1: Install PostgreSQL
 - **Windows**: Download from [postgresql.org](https://www.postgresql.org/download/windows/)
@@ -58,7 +95,7 @@ npm run prisma:studio
 
 ---
 
-## Option 2: Using SQLite (Quick Start - Development Only)
+## Option 3: Using SQLite (Quick Start - Development Only)
 
 If you want to quickly test without PostgreSQL, you can use SQLite:
 
@@ -90,7 +127,7 @@ DATABASE_URL="file:./dev.db"
 
 ---
 
-## Option 3: Using Docker (Easiest)
+## Option 4: Using Docker (Local Development)
 
 ### Step 1: Run PostgreSQL Container
 
@@ -156,6 +193,6 @@ npm run prisma:migrate
 npm run prisma:studio
 
 # Test database connection
-node setup-database.js
+npm run setup-database
 ```
 

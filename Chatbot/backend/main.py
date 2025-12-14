@@ -20,7 +20,7 @@ app = FastAPI(
 # This allows the React frontend to communicate with this backend
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://localhost:3000"],  # Vite default port is 5173
+    allow_origins=["http://localhost:5173", "http://localhost:3000", "http://127.0.0.1:5173", "http://127.0.0.1:3000"],  # Next.js and Vite ports
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -47,23 +47,27 @@ def root():
         "status": "ok", 
         "message": "EcoSense Climate Assistant API is running",
         "features": [
-            "Real-time weather data for Pakistan cities",
+            "Real-time environmental data from EcoSense database",
+            "Active alerts and warnings",
+            "Historical trends and analytics",
             "Climate information and patterns",
             "Climate change impacts and solutions",
-            "Weather alerts and safety tips"
+            "AI-powered insights and recommendations"
         ]
     }
 
 @app.post("/chat", response_model=ChatResponse)
 async def chat(request: ChatRequest):
     """
-    Chat endpoint - accepts a user message and returns a climate assistant reply
+    Chat endpoint - accepts a user message and returns an AI-powered EcoSense assistant reply
     The assistant can provide:
-    - Real-time weather data for Pakistan cities
-    - Climate information and patterns
+    - Real-time environmental data from EcoSense database (temperature, AQI, humidity, etc.)
+    - Active alerts and warnings for cities
+    - Historical trends and analytics (7 days to 1 year)
+    - Climate information and patterns for Pakistan
     - Climate change impacts and solutions
-    - Weather alerts and safety tips
-    - General climate-related conversation
+    - AI-generated insights and personalized recommendations
+    - General environmental and climate-related conversation
     
     Args:
         request: ChatRequest containing the user's message
@@ -98,8 +102,8 @@ async def chat(request: ChatRequest):
 
 if __name__ == "__main__":
     import uvicorn
-    # Run the server on port 8000
+    # Run the server on port 8001 (8000 may be blocked)
     # Using import string format for reload to work properly
     # Set reload=False if you don't need auto-reload (faster startup, model won't reload on code changes)
-    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
+    uvicorn.run("main:app", host="0.0.0.0", port=8001, reload=True)
 

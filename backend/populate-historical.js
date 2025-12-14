@@ -1,10 +1,8 @@
 import dotenv from 'dotenv';
 import { populateHistoricalDataForCities } from './services/historicalDataService.js';
-import { PrismaClient } from '@prisma/client';
+import prisma from './lib/prisma.js';
 
 dotenv.config();
-
-const prisma = new PrismaClient();
 
 /**
  * Script to populate database with historical environmental data
@@ -12,13 +10,17 @@ const prisma = new PrismaClient();
  */
 async function main() {
   const cities = process.env.CITIES?.split(',') || ['Lahore', 'Karachi', 'Islamabad'];
-  const daysBack = parseInt(process.argv[2]) || 30; // Default: 30 days
+  const daysBack = parseInt(process.argv[2]) || 365; // Default: 365 days (1 year)
   
   console.log('🌱 Eco Sense - Historical Data Population');
   console.log('==========================================\n');
-  console.log(`📅 Fetching last ${daysBack} days of historical data`);
+  console.log(`📅 Fetching last ${daysBack} days (${Math.round(daysBack / 30)} months) of historical data`);
   console.log(`🌍 Cities: ${cities.join(', ')}\n`);
   console.log('📡 Using Open-Meteo API (FREE, no API key required)\n');
+  
+  if (daysBack > 180) {
+    console.log('⏳ This may take a while for large date ranges...\n');
+  }
   
   try {
     const results = await populateHistoricalDataForCities(cities, daysBack);

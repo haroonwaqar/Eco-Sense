@@ -1,7 +1,5 @@
-import { PrismaClient } from '@prisma/client';
+import prisma from '../lib/prisma.js';
 import axios from 'axios';
-
-const prisma = new PrismaClient();
 
 // Configuration
 const STALE_DATA_THRESHOLD_MINUTES = 30; // Data older than 30 minutes is considered stale
@@ -20,7 +18,9 @@ export async function retryWithBackoff(fn, maxRetries = MAX_RETRIES, delay = RET
         throw error;
       }
       const backoffDelay = delay * Math.pow(2, attempt - 1);
-      console.log(`Attempt ${attempt} failed, retrying in ${backoffDelay}ms...`);
+      if (process.env.NODE_ENV !== 'production') {
+        console.log(`Attempt ${attempt} failed, retrying in ${backoffDelay}ms...`);
+      }
       await new Promise(resolve => setTimeout(resolve, backoffDelay));
     }
   }
@@ -48,7 +48,9 @@ export async function checkAndMarkStaleData() {
     });
 
     if (result.count > 0) {
-      console.log(`Marked ${result.count} records as stale`);
+      if (process.env.NODE_ENV !== 'production') {
+        console.log(`Marked ${result.count} records as stale`);
+      }
     }
 
     return result.count;
@@ -71,7 +73,7 @@ export async function getLatestDataWithStaleCheck(city) {
     return { data: null, isStale: true, ageMinutes: null };
   }
 
-  const ageMs = new Date() - latest.timestamp;
+  const ageMs = new Date().getTime() - latest.timestamp.getTime();
   const ageMinutes = Math.floor(ageMs / 60000);
   const isStale = ageMinutes > STALE_DATA_THRESHOLD_MINUTES || latest.isStale;
 
@@ -119,7 +121,9 @@ export async function getFallbackData(city) {
     });
 
     if (latest) {
-      console.log(`Using fallback cached data for ${city} (from ${latest.timestamp})`);
+      if (process.env.NODE_ENV !== 'production') {
+        console.log(`Using fallback cached data for ${city} (from ${latest.timestamp})`);
+      }
       return latest;
     }
 

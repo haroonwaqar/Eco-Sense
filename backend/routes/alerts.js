@@ -1,22 +1,68 @@
 import express from 'express';
-import { PrismaClient } from '@prisma/client';
-import { getActiveAlerts, acknowledgeAlert } from '../services/alertService.js';
+import prisma from '../lib/prisma.js';
+import { getActiveAlerts, acknowledgeAlert, storeNationalWeatherAlerts } from '../services/alertService.js';
+import { fetchNationalWeatherAlertsForCity } from '../services/environmentService.js';
 
 const router = express.Router();
-const prisma = new PrismaClient();
 
 // GET /api/alerts?city=Lahore&hours=24 - Get active alerts for a city
 router.get('/', async (req, res) => {
   try {
-    const city = req.query.city || 'Lahore';
+    const city = (req.query.city || 'Lahore').trim();
     const hours = parseInt(req.query.hours) || 24;
+    const refreshNational = req.query.refreshNational === 'true'; // Option to refresh national alerts
+    
+    // Validate city name
+    if (!city || city.length === 0 || city.length > 100) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid city name. City must be between 1 and 100 characters.'
+      });
+    }
+    
+    // Validate hours
+    if (isNaN(hours) || hours < 1 || hours > 168) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid hours. Hours must be between 1 and 168 (7 days).'
+      });
+    }
+    
+    // If requested, fetch fresh national weather alerts
+    if (refreshNational) {
+      try {
+        const nationalAlerts = await fetchNationalWeatherAlertsForCity(city);
+        if (nationalAlerts.length > 0) {
+          await storeNationalWeatherAlerts(city, nationalAlerts);
+        }
+      } catch (error) {
+        // Don't fail if national alerts can't be fetched
+        console.warn('Could not refresh national weather alerts:', error.message);
+      }
+      
+      // Also refresh PMD alerts for Pakistani cities
+      if (['Lahore', 'Karachi', 'Islamabad', 'Rawalpindi', 'Peshawar', 'Quetta', 'Multan', 'Faisalabad'].includes(city)) {
+        try {
+          const { storePMDAlerts } = await import('../services/pmdAlertsService.js');
+          await storePMDAlerts();
+        } catch (error) {
+          console.warn('Could not refresh PMD alerts:', error.message);
+        }
+      }
+    }
     
     const alerts = await getActiveAlerts(city, hours);
+    
+    // Separate system alerts from national alerts
+    const systemAlerts = alerts.filter(a => a.source === 'system' || !a.source);
+    const nationalAlerts = alerts.filter(a => a.source === 'national');
     
     res.json({
       success: true,
       data: alerts,
-      count: alerts.length
+      count: alerts.length,
+      systemAlerts: systemAlerts.length,
+      nationalAlerts: nationalAlerts.length
     });
   } catch (error) {
     console.error('Error fetching alerts:', error);
@@ -32,10 +78,22 @@ router.post('/:id/acknowledge', async (req, res) => {
   try {
     const alertId = parseInt(req.params.id);
     
-    if (isNaN(alertId)) {
+    if (isNaN(alertId) || alertId < 1) {
       return res.status(400).json({
         success: false,
-        error: 'Invalid alert ID'
+        error: 'Invalid alert ID. Must be a positive integer.'
+      });
+    }
+    
+    // Check if alert exists before trying to acknowledge
+    const existingAlert = await prisma.alert.findUnique({
+      where: { id: alertId }
+    });
+    
+    if (!existingAlert) {
+      return res.status(404).json({
+        success: false,
+        error: 'Alert not found'
       });
     }
     
@@ -47,6 +105,15 @@ router.post('/:id/acknowledge', async (req, res) => {
     });
   } catch (error) {
     console.error('Error acknowledging alert:', error);
+    
+    // Handle Prisma errors
+    if (error.code === 'P2025') {
+      return res.status(404).json({
+        success: false,
+        error: 'Alert not found'
+      });
+    }
+    
     res.status(500).json({
       success: false,
       error: error.message || 'Failed to acknowledge alert'

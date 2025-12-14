@@ -34,6 +34,7 @@ EcoSense is a full-stack environmental monitoring platform that provides real-ti
 - **Multi-City Support**: Monitor and compare environmental conditions across 18+ cities worldwide
 - **Intelligent Alerts**: Automated detection and notification system for hazardous environmental conditions
 - **Historical Analytics**: Comprehensive data visualization with customizable time ranges (7 days to 1 year)
+- **AI-Powered Chatbot**: Climate assistant with real-time weather data, climate information, and safety tips for Pakistan
 - **User Feedback System**: Integrated feedback mechanism for continuous improvement
 - **Reliability Features**: Built-in error handling, stale data detection, and system failure logging
 
@@ -69,6 +70,15 @@ EcoSense is a full-stack environmental monitoring platform that provides real-ti
 - Dynamic date formatting based on selected range
 - CSV export functionality for data analysis
 - Hover tooltips with detailed information
+
+### 🤖 AI-Powered Climate Chatbot
+
+- **Real-time Weather Queries**: Ask about current weather conditions for any city in Pakistan
+- **Climate Information**: Get detailed information about Pakistan's climate patterns, seasons, and zones
+- **Safety Alerts & Tips**: Receive weather alerts, safety tips, and risk assessments
+- **Climate Change Insights**: Learn about climate change impacts and solutions specific to Pakistan
+- **Natural Language Processing**: Conversational AI powered by Hugging Face models
+- **Integrated Experience**: Seamlessly integrated into the main application
 
 ### 💬 User Feedback System
 
@@ -162,9 +172,11 @@ EcoSense is a full-stack environmental monitoring platform that provides real-ti
 ### Prerequisites
 
 - **Node.js** 18.0 or higher
+- **Python** 3.8 or higher (for chatbot backend)
 - **npm** or **yarn** package manager
-- **PostgreSQL** database (local or cloud-hosted like Supabase)
-- **OpenWeather API Key** ([Get one here](https://openweathermap.org/api))
+- **pip** (Python package manager)
+- **PostgreSQL** database (local or cloud-hosted like Neon)
+- **OpenWeather API Key** ([Get one here](https://openweathermap.org/api)) - Required for chatbot weather features
 - **AQICN API Token** (optional, demo token available for development)
 
 ### Installation
@@ -196,9 +208,16 @@ npm run prisma:generate
 # Run database migrations
 npm run prisma:migrate
 
-# Start development server
+# Install Python chatbot dependencies
+cd ../Chatbot/backend
+pip install -r requirements.txt
+cd ../../backend
+
+# Start development server (this will also start the Python chatbot server)
 npm run dev
 ```
+
+**Note**: The backend server automatically starts the Python chatbot server when you run `npm run dev` or `npm start`. The chatbot runs on port 8001 and is proxied through the main API at `/api/chat`.
 
 #### 3. Frontend Setup
 
@@ -223,6 +242,12 @@ npm run dev
 - **Frontend**: http://localhost:3000
 - **Backend API**: http://localhost:5000
 - **API Health Check**: http://localhost:5000/health
+- **Chatbot API**: http://localhost:5000/api/chat (proxied through main backend)
+- **Chatbot Direct**: http://localhost:8001 (internal, managed by backend)
+
+**Quick Start**: Simply run these two commands:
+1. `cd backend && npm run dev` - Starts both Express and Python chatbot servers
+2. `cd frontend && npm run dev` - Starts the Next.js frontend
 
 ---
 
@@ -402,6 +427,34 @@ Submits user feedback.
 }
 ```
 
+#### Chat with Climate Assistant
+
+```http
+POST /api/chat
+```
+
+Sends a message to the AI-powered climate assistant.
+
+**Request Body:**
+```json
+{
+  "message": "What's the weather in Islamabad?"
+}
+```
+
+**Response:**
+```json
+{
+  "reply": "🌤️ Current Weather in Islamabad, Pakistan:\n\n🌡️ Temperature: 22.5°C (feels like 21.0°C)\n☁️ Conditions: Clear Sky\n💧 Humidity: 45%\n💨 Wind Speed: 8.5 km/h\n👁️ Visibility: 10.0 km"
+}
+```
+
+**Supported Queries:**
+- Weather queries: "What's the weather in [city]?"
+- Climate information: "Tell me about Pakistan's climate"
+- Safety tips: "What should I do during a heatwave?"
+- Risk assessments: "Is there a flood risk in northern Pakistan?"
+
 ---
 
 ## 📁 Project Structure
@@ -429,6 +482,8 @@ ECOSENSE/
 │   ├── app/
 │   │   ├── alerts/
 │   │   │   └── page.tsx             # Alerts page
+│   │   ├── chat/
+│   │   │   └── page.tsx             # Chatbot page
 │   │   ├── feedback/
 │   │   │   └── page.tsx             # Feedback page
 │   │   ├── history/
@@ -437,10 +492,14 @@ ECOSENSE/
 │   │   ├── page.tsx                 # Dashboard (home page)
 │   │   └── globals.css              # Global styles
 │   ├── components/
+│   │   ├── chat/
+│   │   │   ├── ChatMessage.tsx      # Chat message component
+│   │   │   ├── MessageInput.tsx     # Message input component
+│   │   │   └── LoadingIndicator.tsx # Loading indicator
 │   │   ├── AlertBanner.tsx          # Alert notification component
-│   │   ├── DataStatusChip.tsx       # Data status indicator
+│   │   ├── DataStatusChip.tsx        # Data status indicator
 │   │   ├── FeedbackForm.tsx         # Feedback form component
-│   │   ├── LiveStatCard.tsx         # Stat card component
+│   │   ├── LiveStatCard.tsx          # Stat card component
 │   │   ├── TopNavigation.tsx        # Navigation bar
 │   │   └── ui/                      # shadcn/ui components
 │   ├── lib/
@@ -448,6 +507,16 @@ ECOSENSE/
 │   │   └── utils.ts                 # Utility functions
 │   ├── package.json
 │   └── .env.example
+│
+├── Chatbot/
+│   ├── backend/
+│   │   ├── main.py                  # FastAPI server
+│   │   ├── climate_assistant.py    # Main assistant logic
+│   │   ├── climate_knowledge.py    # Climate knowledge base
+│   │   ├── model.py                 # AI model wrapper
+│   │   ├── weather_service.py       # Weather API integration
+│   │   └── requirements.txt        # Python dependencies
+│   └── frontend/                    # (Legacy - now integrated into main frontend)
 │
 ├── README.md                         # This file
 ├── SETUP.md                          # Detailed setup guide
@@ -472,10 +541,17 @@ AQICN_API_KEY=demo  # Optional: demo token works for development
 
 # Server Configuration
 PORT=5000
+CHATBOT_PORT=8001  # Port for Python chatbot server (managed automatically)
 NODE_ENV=development
 
 # Data Collection Configuration
 CITIES=Lahore,Karachi,Islamabad,London,New York,Tokyo
+```
+
+**Note**: The chatbot backend requires Python dependencies. Install them with:
+```bash
+cd Chatbot/backend
+pip install -r requirements.txt
 ```
 
 ### Frontend Environment Variables

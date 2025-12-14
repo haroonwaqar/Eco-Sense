@@ -1,0 +1,66 @@
+# Dependencies
+node_modules/
+
+# Environment files
+.env
+.env.local
+.env*.local
+.env.production
+.env.development
+.env.test
+
+# Chatbot (deploy separately)
+Chatbot/
+
+# Logs
+*.log
+*.log.*
+
+# Build outputs
+dist/
+build/
+.cache/
+.next/
+out/
+
+# Temporary files
+*.tmp
+*.temp
+.temp/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+ENV/
+.venv
+*.egg-info/
+
+# Utility scripts (not needed in production)
+scripts/
+
+# Documentation (not needed in production)
+*.md
+!README.md
+
+# Setup scripts
+*.ps1
+*.sh
+init-db.*
+supabase-schema.sql
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*.sublime-*
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini

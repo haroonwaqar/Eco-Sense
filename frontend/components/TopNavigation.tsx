@@ -9,9 +9,10 @@ export function TopNavigation() {
 
   const navItems = [
     { href: '/', label: 'Dashboard', icon: Home },
+    { href: '/chat', label: 'Chat', icon: MessageSquare },
     { href: '/alerts', label: 'Alerts', icon: AlertTriangle },
     { href: '/history', label: 'History', icon: BarChart3 },
-    { href: '/feedback', label: 'Feedback', icon: MessageSquare },
+    { href: '/feedback', label: 'Feedback', icon: User },
   ];
 
   const isActive = (href: string) => {

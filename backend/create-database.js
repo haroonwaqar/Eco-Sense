@@ -8,8 +8,8 @@ let DATABASE_URL = process.env.DATABASE_URL;
 
 if (!DATABASE_URL || DATABASE_URL.includes('YOUR_PASSWORD') || DATABASE_URL.includes('your_password')) {
   console.error('❌ Please update DATABASE_URL in .env file with your database connection string');
-  console.log('\n💡 For Supabase:');
-  console.log('   DATABASE_URL="postgresql://postgres:YOUR_PASSWORD@db.xxxxx.supabase.co:5432/postgres?schema=public"');
+  console.log('\n💡 For Neon:');
+  console.log('   DATABASE_URL="postgresql://neondb_owner:YOUR_PASSWORD@ep-xxxx-xxxx-pooler.region.aws.neon.tech/neondb?sslmode=require&channel_binding=require"');
   console.log('\n💡 For Local PostgreSQL:');
   console.log('   DATABASE_URL="postgresql://postgres:your_password@localhost:5432/ecosense?schema=public"');
   process.exit(1);
@@ -57,10 +57,13 @@ try {
   port = port || '5432';
 }
 
+const isNeon = hostname.includes('neon.tech') || hostname.includes('neon.tech');
 const isSupabase = hostname.includes('supabase.co');
 
 console.log('🔍 Connecting to database...');
-if (isSupabase) {
+if (isNeon) {
+  console.log('   🚀 Using Neon (serverless PostgreSQL)');
+} else if (isSupabase) {
   console.log('   🚀 Using Supabase (cloud database)');
 } else {
   console.log('   💻 Using local PostgreSQL');
@@ -71,8 +74,11 @@ console.log(`   User: ${username}\n`);
 
 async function createDatabase() {
   try {
-    // For Supabase, the database already exists, just need to run migrations
-    if (isSupabase) {
+    // For Neon/Supabase, the database already exists, just need to run migrations
+    if (isNeon) {
+      console.log('✅ Neon database is ready');
+      console.log('   (Neon creates the database automatically)\n');
+    } else if (isSupabase) {
       console.log('✅ Supabase database is ready');
       console.log('   (Supabase creates the database automatically)\n');
     } else {
@@ -111,7 +117,13 @@ async function createDatabase() {
   } catch (error) {
     console.error('\n❌ Error:', error.message);
     console.log('\n💡 Troubleshooting:');
-    if (isSupabase) {
+    if (isNeon) {
+      console.log('1. Verify your Neon connection string is correct');
+      console.log('2. Check your Neon project is active (may auto-pause if idle)');
+      console.log('3. Ensure your password in DATABASE_URL matches your Neon database password');
+      console.log('4. Get your connection string from: Neon Dashboard → Connection Details');
+      console.log('5. Make sure connection string includes ?sslmode=require');
+    } else if (isSupabase) {
       console.log('1. Verify your Supabase connection string is correct');
       console.log('2. Check your Supabase project is active');
       console.log('3. Ensure your password in DATABASE_URL matches your Supabase database password');

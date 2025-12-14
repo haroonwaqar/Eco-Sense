@@ -13,36 +13,56 @@ datasource db {
 // Rainfall in mm (optional, may not always be available)
 // Mark if data is older than threshold
 model EnvironmentalData {
-  id          Int      @id @default(autoincrement())
-  city        String
-  temperature Float
-  humidity    Float
-  aqi         Int
-  rainfall    Float?
-  condition   String
-  timestamp   DateTime @default(now())
-  isStale     Boolean  @default(false)
+  id            Int       @id @default(autoincrement())
+  city          String
+  temperature   Float
+  feelsLike     Float?
+  humidity      Float
+  pressure      Float?    // hPa
+  aqi           Int
+  rainfall      Float?
+  snow          Float?
+  condition     String
+  description   String?
+  windSpeed     Float?    // m/s
+  windDirection Float?    // degrees
+  visibility    Float?    // km
+  cloudiness    Float?    // percentage
+  icon          String?   // Weather icon code
+  timestamp     DateTime  @default(now())
+  isStale       Boolean   @default(false)
 
   @@index([city])
   @@index([timestamp])
 }
 
-// Alert types: 'aqi', 'temperature', 'humidity', 'rainfall'
+// Alert types: 'aqi', 'temperature', 'humidity', 'rainfall', 'weather'
 // Severity levels: 'warning', 'critical', 'hazardous'
+// Source: 'system' (our custom alerts) or 'national' (NWS/weather service alerts)
 model Alert {
   id          Int      @id @default(autoincrement())
   city        String
   alertType   String
   severity    String
   message     String
-  value       Float
-  threshold   Float
+  value       Float?
+  threshold   Float?
   timestamp   DateTime @default(now())
   acknowledged Boolean @default(false)
+  source      String   @default("system") // 'system', 'national', or 'pmd'
+  alertId     String?  // External alert ID (for national weather alerts)
+  startTime   DateTime? // Alert start time (for national alerts)
+  endTime     DateTime? // Alert end time (for national alerts)
+  sender      String?  // Alert sender (e.g., "NWS", "PMD")
+  event       String?  // Event type (e.g., "Severe Thunderstorm Warning")
+  description String?  // Full alert description
+  tags        String?  // JSON array of alert tags
 
   @@index([city])
   @@index([timestamp])
   @@index([alertType])
+  @@index([source])
+  @@index([alertId])
 }
 
 // Rating: 1-5 stars

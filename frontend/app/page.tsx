@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { fetchCurrentEnvironment, EnvironmentalData, fetchAlerts, acknowledgeAlert, Alert } from '@/lib/api';
-import { Thermometer, Droplets, Wind, CloudRain, RefreshCw } from 'lucide-react';
+import { Thermometer, Droplets, Wind, CloudRain, RefreshCw, Gauge, Eye, Cloud, Snowflake, Sun, Moon, Compass } from 'lucide-react';
 import { AlertBanner } from '@/components/AlertBanner';
 import { DataStatusChip } from '@/components/DataStatusChip';
 import { LiveStatCard } from '@/components/LiveStatCard';
@@ -30,10 +30,10 @@ export default function Dashboard() {
     }
   };
 
-  const fetchAlertsData = async () => {
+  const fetchAlertsData = async (refreshNational: boolean = false) => {
     try {
       setLoadingAlerts(true);
-      const alertsData = await fetchAlerts(city, 24);
+      const alertsData = await fetchAlerts(city, 24, refreshNational);
       setAlerts(alertsData);
     } catch (err) {
       console.error('Error fetching alerts:', err);
@@ -44,11 +44,11 @@ export default function Dashboard() {
 
   useEffect(() => {
     fetchData();
-    fetchAlertsData();
+    fetchAlertsData(true); // Refresh national alerts on initial load
     // Auto-refresh every 60 seconds
     const interval = setInterval(() => {
       fetchData();
-      fetchAlertsData();
+      fetchAlertsData(false); // Don't refresh national alerts on every auto-refresh (rate limit)
     }, 60000);
     return () => clearInterval(interval);
   }, [city]);
@@ -189,60 +189,207 @@ export default function Dashboard() {
 
         {/* Data Cards */}
         {data && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {/* AQI Card */}
-            <LiveStatCard
-              title="AQI"
-              value={data.aqi}
-              status={getAQIStatus(data.aqi)}
-              icon={<Wind className="w-5 h-5" />}
-              subtitle={`Status: ${getAQIStatusText(data.aqi)} ${getAQIStatus(data.aqi) === 'hazardous' ? '🚨' : ''}`}
-              pulse={hasHazardousAlert && alerts.some(a => a.alertType === 'aqi' && a.severity === 'hazardous')}
-            />
+          <>
+            {/* Primary Metrics - 4 cards */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+              {/* AQI Card */}
+              <LiveStatCard
+                title="AQI"
+                value={data.aqi}
+                status={getAQIStatus(data.aqi)}
+                icon={<Wind className="w-5 h-5" />}
+                subtitle={`Status: ${getAQIStatusText(data.aqi)} ${getAQIStatus(data.aqi) === 'hazardous' ? '🚨' : ''}`}
+                pulse={hasHazardousAlert && alerts.some(a => a.alertType === 'aqi' && a.severity === 'hazardous')}
+              />
 
-            {/* Temperature Card */}
-            <LiveStatCard
-              title="Temperature"
-              value={`${data.temperature.toFixed(1)}°C`}
-              status={getTemperatureStatus(data.temperature)}
-              icon={<Thermometer className="w-5 h-5" />}
-              subtitle={data.condition}
-            />
+              {/* Temperature Card */}
+              <LiveStatCard
+                title="Temperature"
+                value={`${data.temperature.toFixed(1)}°C`}
+                status={getTemperatureStatus(data.temperature)}
+                icon={<Thermometer className="w-5 h-5" />}
+                subtitle={data.feelsLike ? `Feels like ${data.feelsLike.toFixed(1)}°C` : data.condition}
+              />
 
-            {/* Humidity Card */}
-            <LiveStatCard
-              title="Humidity"
-              value={`${data.humidity}%`}
-              status={getHumidityStatus(data.humidity)}
-              icon={<Droplets className="w-5 h-5" />}
-              subtitle="Relative humidity"
-            />
+              {/* Humidity Card */}
+              <LiveStatCard
+                title="Humidity"
+                value={`${data.humidity}%`}
+                status={getHumidityStatus(data.humidity)}
+                icon={<Droplets className="w-5 h-5" />}
+                subtitle="Relative humidity"
+              />
 
-            {/* Rainfall Card */}
-            <LiveStatCard
-              title="Rainfall"
-              value={data.rainfall !== null && data.rainfall !== undefined ? `${data.rainfall.toFixed(1)}mm` : 'N/A'}
-              status={getRainfallStatus(data.rainfall)}
-              icon={<CloudRain className="w-5 h-5" />}
-              subtitle={data.rainfall !== null && data.rainfall !== undefined ? 'Precipitation rate' : 'No data'}
-            />
-          </div>
+              {/* Pressure Card */}
+              <LiveStatCard
+                title="Pressure"
+                value={data.pressure ? `${data.pressure.toFixed(0)} hPa` : 'N/A'}
+                status="safe"
+                icon={<Gauge className="w-5 h-5" />}
+                subtitle={data.pressure ? 'Atmospheric pressure' : 'No data'}
+              />
+            </div>
+
+            {/* Secondary Metrics - 4 cards */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+              {/* Wind Speed Card */}
+              <LiveStatCard
+                title="Wind Speed"
+                value={data.windSpeed !== undefined ? `${(data.windSpeed * 3.6).toFixed(1)} km/h` : 'N/A'}
+                status="safe"
+                icon={<Wind className="w-5 h-5" />}
+                subtitle={data.windDirection !== undefined ? `Direction: ${data.windDirection}°` : 'No data'}
+              />
+
+              {/* Visibility Card */}
+              <LiveStatCard
+                title="Visibility"
+                value={data.visibility !== undefined ? `${data.visibility.toFixed(1)} km` : 'N/A'}
+                status="safe"
+                icon={<Eye className="w-5 h-5" />}
+                subtitle={data.visibility ? 'Atmospheric visibility' : 'No data'}
+              />
+
+              {/* Cloudiness Card */}
+              <LiveStatCard
+                title="Cloudiness"
+                value={data.cloudiness !== undefined ? `${data.cloudiness}%` : 'N/A'}
+                status="safe"
+                icon={<Cloud className="w-5 h-5" />}
+                subtitle={data.cloudiness !== undefined ? 'Cloud cover' : 'No data'}
+              />
+
+              {/* Rainfall/Snow Card */}
+              <LiveStatCard
+                title={data.snow && data.snow > 0 ? "Snow" : "Rainfall"}
+                value={
+                  data.snow && data.snow > 0
+                    ? `${data.snow.toFixed(1)}mm`
+                    : data.rainfall !== null && data.rainfall !== undefined
+                    ? `${data.rainfall.toFixed(1)}mm`
+                    : 'N/A'
+                }
+                status={getRainfallStatus(data.rainfall || data.snow)}
+                icon={data.snow && data.snow > 0 ? <Snowflake className="w-5 h-5" /> : <CloudRain className="w-5 h-5" />}
+                subtitle={data.rainfall !== null || data.snow ? 'Precipitation' : 'No data'}
+              />
+            </div>
+
+            {/* Extended Info Section */}
+            {(data.tempMin || data.tempMax || data.sunrise || data.sunset || data.country) && (
+              <div className="bg-white rounded-xl p-6 shadow-md mb-6">
+                <h3 className="text-lg font-semibold text-gray-800 mb-4">Additional Information</h3>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  {data.tempMin !== undefined && (
+                    <div>
+                      <p className="text-sm text-gray-600">Min Temperature</p>
+                      <p className="text-lg font-semibold text-gray-800">{data.tempMin.toFixed(1)}°C</p>
+                    </div>
+                  )}
+                  {data.tempMax !== undefined && (
+                    <div>
+                      <p className="text-sm text-gray-600">Max Temperature</p>
+                      <p className="text-lg font-semibold text-gray-800">{data.tempMax.toFixed(1)}°C</p>
+                    </div>
+                  )}
+                  {data.sunrise && (
+                    <div>
+                      <p className="text-sm text-gray-600 flex items-center gap-1">
+                        <Sun className="w-4 h-4" /> Sunrise
+                      </p>
+                      <p className="text-lg font-semibold text-gray-800">
+                        {new Date(data.sunrise).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
+                      </p>
+                    </div>
+                  )}
+                  {data.sunset && (
+                    <div>
+                      <p className="text-sm text-gray-600 flex items-center gap-1">
+                        <Moon className="w-4 h-4" /> Sunset
+                      </p>
+                      <p className="text-lg font-semibold text-gray-800">
+                        {new Date(data.sunset).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Air Quality Components */}
+            {data.aqiComponents && (
+              <div className="bg-white rounded-xl p-6 shadow-md mb-6">
+                <h3 className="text-lg font-semibold text-gray-800 mb-4">Air Quality Components</h3>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  {data.aqiComponents.pm2_5 !== undefined && (
+                    <div>
+                      <p className="text-sm text-gray-600">PM2.5</p>
+                      <p className="text-lg font-semibold text-gray-800">{data.aqiComponents.pm2_5.toFixed(1)} μg/m³</p>
+                    </div>
+                  )}
+                  {data.aqiComponents.pm10 !== undefined && (
+                    <div>
+                      <p className="text-sm text-gray-600">PM10</p>
+                      <p className="text-lg font-semibold text-gray-800">{data.aqiComponents.pm10.toFixed(1)} μg/m³</p>
+                    </div>
+                  )}
+                  {data.aqiComponents.o3 !== undefined && (
+                    <div>
+                      <p className="text-sm text-gray-600">Ozone (O₃)</p>
+                      <p className="text-lg font-semibold text-gray-800">{data.aqiComponents.o3.toFixed(1)} μg/m³</p>
+                    </div>
+                  )}
+                  {data.aqiComponents.no2 !== undefined && (
+                    <div>
+                      <p className="text-sm text-gray-600">NO₂</p>
+                      <p className="text-lg font-semibold text-gray-800">{data.aqiComponents.no2.toFixed(1)} μg/m³</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Hourly Forecast */}
+            {data.hourlyForecast && data.hourlyForecast.length > 0 && (
+              <div className="bg-white rounded-xl p-6 shadow-md">
+                <h3 className="text-lg font-semibold text-gray-800 mb-4">24-Hour Forecast</h3>
+                <div className="overflow-x-auto">
+                  <div className="flex gap-4 pb-4">
+                    {data.hourlyForecast.slice(0, 12).map((forecast, idx) => (
+                      <div key={idx} className="flex-shrink-0 w-24 text-center">
+                        <p className="text-xs text-gray-600 mb-2">
+                          {new Date(forecast.timestamp).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
+                        </p>
+                        <div className="text-2xl mb-1">{forecast.temperature.toFixed(0)}°</div>
+                        <p className="text-xs text-gray-500">{forecast.condition}</p>
+                        {forecast.rainfall > 0 && (
+                          <p className="text-xs text-blue-600 mt-1">💧 {forecast.rainfall.toFixed(1)}mm</p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+          </>
         )}
 
         {/* Manual Refresh Button */}
         {data && (
           <div className="mt-6 flex justify-end">
-            <button
-              onClick={() => {
-                fetchData();
-                fetchAlertsData();
-              }}
-              disabled={loading}
-              className="flex items-center gap-2 px-5 py-2.5 bg-[#2A7E6A] text-white rounded-xl hover:bg-[#1f5f4f] transition-all disabled:opacity-50 shadow-md font-medium"
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-              Refresh Data
-            </button>
+            <div className="flex gap-3">
+              <button
+                onClick={() => {
+                  fetchData();
+                  fetchAlertsData(true); // Refresh national alerts on manual refresh
+                }}
+                disabled={loading}
+                className="flex items-center gap-2 px-5 py-2.5 bg-[#2A7E6A] text-white rounded-xl hover:bg-[#1f5f4f] transition-all disabled:opacity-50 shadow-md font-medium"
+              >
+                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+                Refresh Data
+              </button>
+            </div>
           </div>
         )}
       </div>

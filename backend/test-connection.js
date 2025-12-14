@@ -24,13 +24,13 @@ async function testConnection() {
   } catch (error) {
     console.error('\n❌ Connection failed:', error.message);
     console.log('\n💡 Common issues:');
-    console.log('1. Supabase project might be paused - go to dashboard and click "Restore"');
+    console.log('1. Neon database might be paused (serverless auto-pause) - first connection will resume it');
     console.log('2. Check if your password is correct');
-    console.log('3. Try using connection pooler (port 6543) instead of direct (port 5432)');
-    console.log('4. Check Supabase project settings → Database → Connection pooling');
-    console.log('\n📝 Connection string format:');
-    console.log('   Direct: postgresql://postgres:PASSWORD@db.xxx.supabase.co:5432/postgres');
-    console.log('   Pooler: postgresql://postgres.xxx:PASSWORD@aws-0-xxx.pooler.supabase.com:6543/postgres');
+    console.log('3. For Neon: Use pooled connection string (has -pooler in hostname) for production');
+    console.log('4. Check Neon dashboard → Connection Details for correct connection string');
+    console.log('\n📝 Connection string format (Neon):');
+    console.log('   Direct: postgresql://neondb_owner:YOUR_PASSWORD@ep-xxx-xxx.region.aws.neon.tech/neondb?sslmode=require&channel_binding=require');
+    console.log('   Pooled: postgresql://neondb_owner:YOUR_PASSWORD@ep-xxx-xxx-pooler.region.aws.neon.tech/neondb?sslmode=require&channel_binding=require');
     process.exit(1);
   }
 }

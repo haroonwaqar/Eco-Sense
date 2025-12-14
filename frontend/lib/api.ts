@@ -6,15 +6,59 @@ export interface EnvironmentalData {
   id: number;
   city: string;
   temperature: number;
+  feelsLike?: number;
   humidity: number;
+  pressure?: number;
   aqi: number;
   rainfall?: number;
+  snow?: number;
   condition: string;
+  description?: string;
+  windSpeed?: number;
+  windDirection?: number;
+  visibility?: number;
+  cloudiness?: number;
+  icon?: string;
   timestamp: string;
   isStale?: boolean;
   aqiStatus?: string;
   aqiColor?: string;
-  description?: string;
+  // Extended data
+  tempMin?: number;
+  tempMax?: number;
+  seaLevel?: number;
+  groundLevel?: number;
+  windGust?: number;
+  sunrise?: string;
+  sunset?: string;
+  country?: string;
+  aqiComponents?: {
+    co?: number;
+    no?: number;
+    no2?: number;
+    o3?: number;
+    so2?: number;
+    pm2_5?: number;
+    pm10?: number;
+    nh3?: number;
+  };
+  aqiLevel?: number;
+  hourlyForecast?: Array<{
+    timestamp: string;
+    temperature: number;
+    feelsLike: number;
+    humidity: number;
+    pressure: number;
+    condition: string;
+    description: string;
+    icon: string;
+    windSpeed: number;
+    windDirection: number;
+    cloudiness: number;
+    visibility?: number;
+    rainfall: number;
+    snow: number;
+  }>;
 }
 
 export interface HistoricalDataResponse {
@@ -51,11 +95,12 @@ export async function fetchCurrentEnvironment(city: string = 'Lahore'): Promise<
 
 export async function fetchHistoricalData(
   city: string = 'Lahore',
-  range: string = '7d'
+  range: string = '7d',
+  useAPI: boolean = false
 ): Promise<HistoricalDataResponse> {
   try {
     const response = await axios.get(`${API_URL}/api/environment/history`, {
-      params: { city, range }
+      params: { city, range, useAPI: useAPI ? 'true' : 'false' }
     });
     if (response.data.success) {
       return response.data;
@@ -75,19 +120,27 @@ export async function fetchHistoricalData(
 export interface Alert {
   id: number;
   city: string;
-  alertType: 'aqi' | 'temperature' | 'humidity' | 'rainfall';
+  alertType: 'aqi' | 'temperature' | 'humidity' | 'rainfall' | 'weather';
   severity: 'warning' | 'critical' | 'hazardous';
   message: string;
-  value: number;
-  threshold: number;
+  value?: number;
+  threshold?: number;
   timestamp: string;
   acknowledged: boolean;
+  source?: 'system' | 'national';
+  alertId?: string;
+  startTime?: string;
+  endTime?: string;
+  sender?: string;
+  event?: string;
+  description?: string;
+  tags?: string;
 }
 
-export async function fetchAlerts(city: string = 'Lahore', hours: number = 24): Promise<Alert[]> {
+export async function fetchAlerts(city: string = 'Lahore', hours: number = 24, refreshNational: boolean = false): Promise<Alert[]> {
   try {
     const response = await axios.get(`${API_URL}/api/alerts`, {
-      params: { city, hours }
+      params: { city, hours, refreshNational: refreshNational ? 'true' : 'false' }
     });
     if (response.data.success) {
       return response.data.data;
@@ -133,5 +186,23 @@ export async function submitFeedback(feedback: FeedbackData): Promise<void> {
       throw new Error(error.response.data.error);
     }
     throw new Error('Failed to submit feedback');
+  }
+}
+
+export async function sendChatMessage(message: string): Promise<string> {
+  try {
+    const response = await axios.post(`${API_URL}/api/chat`, { message });
+    return response.data.reply;
+  } catch (error: any) {
+    if (error.response?.data?.detail) {
+      throw new Error(error.response.data.detail);
+    }
+    if (error.response?.data?.error) {
+      throw new Error(error.response.data.error);
+    }
+    if (error.code === 'ECONNREFUSED' || error.message?.includes('ECONNREFUSED')) {
+      throw new Error('Unable to connect to the chatbot service. Please check if the backend is running.');
+    }
+    throw new Error(error.message || 'Failed to get response from chatbot');
   }
 }

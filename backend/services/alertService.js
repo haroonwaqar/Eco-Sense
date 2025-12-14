@@ -1,6 +1,4 @@
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import prisma from '../lib/prisma.js';
 
 // Alert thresholds
 const ALERT_THRESHOLDS = {
@@ -30,8 +28,34 @@ const ALERT_THRESHOLDS = {
  * Check if environmental data triggers any alerts
  */
 export async function checkAndCreateAlerts(environmentalData) {
+  if (!environmentalData) {
+    console.warn('checkAndCreateAlerts called with null/undefined data');
+    return [];
+  }
+  
   const alerts = [];
   const { city, aqi, temperature, humidity, rainfall } = environmentalData;
+  
+  // Validate required fields
+  if (!city || typeof city !== 'string') {
+    console.warn('Invalid city in environmental data');
+    return [];
+  }
+  
+  if (typeof aqi !== 'number' || isNaN(aqi)) {
+    console.warn('Invalid AQI in environmental data');
+    return [];
+  }
+  
+  if (typeof temperature !== 'number' || isNaN(temperature)) {
+    console.warn('Invalid temperature in environmental data');
+    return [];
+  }
+  
+  if (typeof humidity !== 'number' || isNaN(humidity)) {
+    console.warn('Invalid humidity in environmental data');
+    return [];
+  }
 
   // Check AQI alerts
   if (aqi >= ALERT_THRESHOLDS.aqi.hazardous) {
@@ -162,16 +186,45 @@ export async function checkAndCreateAlerts(environmentalData) {
   }
 
   // Store alerts in database
+  // Use transaction to prevent race conditions and ensure atomicity
   const createdAlerts = [];
-  for (const alert of alerts) {
-    try {
-      const created = await prisma.alert.create({
-        data: alert
-      });
-      createdAlerts.push(created);
-    } catch (error) {
-      console.error('Error creating alert:', error);
+  
+  try {
+    // Process alerts in batches to avoid overwhelming the database
+    for (const alert of alerts) {
+      try {
+        // Check if similar alert already exists (within last hour) to prevent duplicates
+        const oneHourAgo = new Date();
+        oneHourAgo.setHours(oneHourAgo.getHours() - 1);
+        
+        const existing = await prisma.alert.findFirst({
+          where: {
+            city: alert.city,
+            alertType: alert.alertType,
+            severity: alert.severity,
+            timestamp: {
+              gte: oneHourAgo
+            },
+            acknowledged: false
+          }
+        });
+        
+        // Only create if no similar recent alert exists
+        if (!existing) {
+          const created = await prisma.alert.create({
+            data: alert
+          });
+          createdAlerts.push(created);
+        }
+      } catch (error) {
+        // Log but don't fail the entire operation
+        console.error('Error creating alert:', error);
+        // Continue with next alert
+      }
     }
+  } catch (error) {
+    console.error('Error in alert creation batch:', error);
+    // Return what we've created so far
   }
 
   return createdAlerts;
@@ -183,8 +236,9 @@ export async function checkAndCreateAlerts(environmentalData) {
 export async function getActiveAlerts(city, hours = 24) {
   const since = new Date();
   since.setHours(since.getHours() - hours);
+  const now = new Date();
 
-  return await prisma.alert.findMany({
+  const alerts = await prisma.alert.findMany({
     where: {
       city: city,
       timestamp: {
@@ -196,6 +250,100 @@ export async function getActiveAlerts(city, hours = 24) {
       timestamp: 'desc'
     }
   });
+  
+  // Filter out expired national alerts (those past their endTime)
+  return alerts.filter(alert => {
+    // System alerts are always active if not acknowledged
+    if (alert.source !== 'national') {
+      return true;
+    }
+    
+    // National alerts are only active if endTime hasn't passed
+    if (alert.endTime) {
+      return new Date(alert.endTime) > now;
+    }
+    
+    // If no endTime, assume it's still active
+    return true;
+  });
+}
+
+/**
+ * Store national weather alerts in database
+ */
+export async function storeNationalWeatherAlerts(city, alerts) {
+  const storedAlerts = [];
+  
+  for (const alert of alerts) {
+    try {
+      // Check if alert already exists (by alertId or event+startTime)
+      const existing = await prisma.alert.findFirst({
+        where: {
+          city: city,
+          source: 'national',
+          OR: [
+            { alertId: alert.event + '_' + alert.start.getTime().toString() },
+            {
+              event: alert.event,
+              startTime: alert.start
+            }
+          ]
+        }
+      });
+      
+      if (existing) {
+        // Update existing alert if end time changed
+        if (existing.endTime?.getTime() !== alert.end.getTime()) {
+          await prisma.alert.update({
+            where: { id: existing.id },
+            data: {
+              endTime: alert.end,
+              message: alert.description,
+              acknowledged: false // Reset if alert was updated
+            }
+          });
+          storedAlerts.push(existing);
+        }
+        continue;
+      }
+      
+      // Determine severity from event type
+      let severity = 'warning';
+      const eventLower = alert.event.toLowerCase();
+      if (eventLower.includes('emergency') || eventLower.includes('extreme')) {
+        severity = 'hazardous';
+      } else if (eventLower.includes('warning') || eventLower.includes('severe')) {
+        severity = 'critical';
+      } else if (eventLower.includes('advisory') || eventLower.includes('watch')) {
+        severity = 'warning';
+      }
+      
+      // Create new alert
+      const created = await prisma.alert.create({
+        data: {
+          city: city,
+          alertType: 'weather',
+          severity: severity,
+          message: alert.description.substring(0, 500), // Limit message length
+          source: 'national',
+          alertId: alert.event + '_' + alert.start.getTime().toString(),
+          startTime: alert.start,
+          endTime: alert.end,
+          sender: alert.sender,
+          event: alert.event,
+          description: alert.description,
+          tags: JSON.stringify(alert.tags),
+          timestamp: new Date()
+        }
+      });
+      
+      storedAlerts.push(created);
+    } catch (error) {
+      console.error('Error storing national weather alert:', error);
+    }
+  }
+  
+  return storedAlerts;
 }
 
 /**

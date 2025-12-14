@@ -23,17 +23,22 @@ export function AlertBanner({ alerts, onAcknowledge }: AlertBannerProps) {
 
   if (activeAlerts.length === 0) return null;
 
-  const getSeverityStyles = (severity: string) => {
-    switch (severity) {
-      case 'hazardous':
-        return 'bg-[#D9534F] text-white border-[#D9534F] animate-pulse';
-      case 'critical':
-        return 'bg-orange-500 text-white border-orange-600';
-      case 'warning':
-        return 'bg-yellow-400 text-yellow-900 border-yellow-500';
-      default:
-        return 'bg-gray-200 text-gray-800 border-gray-300';
+  const getSeverityStyles = (severity: string, source?: string) => {
+    const baseStyles = {
+      hazardous: 'bg-[#D9534F] text-white border-[#D9534F] animate-pulse',
+      critical: 'bg-orange-500 text-white border-orange-600',
+      warning: 'bg-yellow-400 text-yellow-900 border-yellow-500',
+      default: 'bg-gray-200 text-gray-800 border-gray-300'
+    };
+    
+    const style = baseStyles[severity as keyof typeof baseStyles] || baseStyles.default;
+    
+    // National alerts get a special border style
+    if (source === 'national') {
+      return style + ' border-l-4 border-blue-500';
     }
+    
+    return style;
   };
 
   const handleDismiss = (id: number) => {
@@ -48,11 +53,29 @@ export function AlertBanner({ alerts, onAcknowledge }: AlertBannerProps) {
       {activeAlerts.map((alert) => (
         <div
           key={alert.id}
-          className={`flex items-center gap-3 p-4 rounded-lg border-2 ${getSeverityStyles(alert.severity)} shadow-lg`}
+          className={`flex items-start gap-3 p-4 rounded-lg border-2 ${getSeverityStyles(alert.severity, alert.source)} shadow-lg`}
         >
-          <AlertTriangle className="w-6 h-6 flex-shrink-0" />
-          <div className="flex-1 font-semibold text-base">
-            🚨 {alert.message}
+          <AlertTriangle className="w-6 h-6 flex-shrink-0 mt-0.5" />
+          <div className="flex-1">
+            {(alert.source === 'national' || alert.source === 'pmd') && (
+              <div className="text-xs font-bold mb-1 opacity-90">
+                {alert.source === 'pmd' ? '🇵🇰' : '🌐'} {alert.sender || (alert.source === 'pmd' ? 'Pakistan Meteorological Department' : 'National Weather Service')}
+              </div>
+            )}
+            <div className="font-semibold text-base">
+              {alert.source === 'national' && alert.event ? (
+                <>
+                  🚨 <strong>{alert.event}:</strong> {alert.message}
+                </>
+              ) : (
+                <>🚨 {alert.message}</>
+              )}
+            </div>
+            {alert.source === 'national' && alert.endTime && (
+              <div className="text-xs mt-1 opacity-75">
+                Valid until: {new Date(alert.endTime).toLocaleString()}
+              </div>
+            )}
           </div>
           <button
             onClick={() => handleDismiss(alert.id)}

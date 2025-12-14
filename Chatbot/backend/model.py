@@ -15,6 +15,13 @@ class ChatModel:
     
     def __init__(self, model_name: str = "microsoft/DialoGPT-medium"):
         """
+        Initialize with DialoGPT-medium for conversational AI.
+        Alternative models you can try:
+        - "microsoft/DialoGPT-large" (better quality, more memory)
+        - "gpt2" (faster, less conversational)
+        - "distilgpt2" (lightweight, faster)
+        """
+        """
         Initialize the chat model.
         
         Args:
@@ -42,7 +49,7 @@ class ChatModel:
         
         print("Model loaded successfully!")
     
-    def generate_reply(self, user_message: str, max_length: int = 1000) -> str:
+    def generate_reply(self, user_message: str, max_length: int = 500) -> str:
         """
         Generate a reply to the user's message.
         
@@ -75,9 +82,10 @@ class ChatModel:
                 max_length=len(inputs[0]) + max_length,  # Total length including input
                 pad_token_id=self.tokenizer.eos_token_id,
                 do_sample=True,  # Enable sampling for more varied responses
-                top_k=40,  # Slightly narrower top-k for more focused answers
-                top_p=0.9,  # Nucleus sampling parameter
-                temperature=0.6,  # Lower temperature for less random, more stable replies
+                top_k=50,  # Top-k sampling for more diverse but relevant responses
+                top_p=0.95,  # Nucleus sampling parameter
+                temperature=0.7,  # Balanced temperature for natural but focused replies
+                repetition_penalty=1.2,  # Prevent repetitive responses
                 num_return_sequences=1  # Generate only one response
             )
         

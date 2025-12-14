@@ -13,12 +13,13 @@ export default function HistoryPage() {
   const [city, setCity] = useState('Lahore');
   const [range, setRange] = useState('7d');
   const [activeTab, setActiveTab] = useState<'aqi' | 'temperature' | 'humidity' | 'rainfall'>('aqi');
+  const [useOpenWeatherAPI, setUseOpenWeatherAPI] = useState(false);
 
   useEffect(() => {
     const loadData = async () => {
       try {
         setLoading(true);
-        const result = await fetchHistoricalData(city, range);
+        const result = await fetchHistoricalData(city, range, useOpenWeatherAPI);
         setData(result);
       } catch (error) {
         console.error('Error loading data:', error);
@@ -28,7 +29,7 @@ export default function HistoryPage() {
     };
 
     loadData();
-  }, [city, range]);
+  }, [city, range, useOpenWeatherAPI]);
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
@@ -135,7 +136,7 @@ export default function HistoryPage() {
         </div>
 
         {/* Filters */}
-        <div className="mb-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="mb-6 grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
             <label className="block text-sm font-semibold text-gray-700 mb-2">
               Select City
@@ -181,6 +182,32 @@ export default function HistoryPage() {
               <option value="180d">Last 6 Months</option>
               <option value="365d">Last Year</option>
             </select>
+          </div>
+          <div>
+            <label className="block text-sm font-semibold text-gray-700 mb-2">
+              Data Source
+            </label>
+            <div className="flex items-center gap-3 mt-2">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={useOpenWeatherAPI}
+                  onChange={(e) => setUseOpenWeatherAPI(e.target.checked)}
+                  className="w-4 h-4 text-[#2A7E6A] border-gray-300 rounded focus:ring-[#2A7E6A]"
+                />
+                <span className="text-sm text-gray-700">Use OpenWeather API</span>
+              </label>
+              {data?.source && (
+                <span className="text-xs text-gray-500">
+                  ({data.source === 'openweather' ? '🌐 API' : '💾 Database'})
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-gray-500 mt-1">
+              {useOpenWeatherAPI || parseInt(range.replace('d', '')) > 30
+                ? 'Fetching from OpenWeather Historical API (up to 1 year)'
+                : 'Using cached database data'}
+            </p>
           </div>
         </div>
 
