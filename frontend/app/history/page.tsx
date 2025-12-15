@@ -70,28 +70,28 @@ export default function HistoryPage() {
           dataKey: 'aqi',
           color: '#ef4444',
           name: 'AQI',
-          yAxisDomain: [0, 'auto'] as const,
+          yAxisDomain: [0, 'auto'] as [number | 'auto', number | 'auto'],
         };
       case 'temperature':
         return {
           dataKey: 'temperature',
           color: '#f97316',
           name: 'Temperature (°C)',
-          yAxisDomain: [0, 'auto'] as const,
+          yAxisDomain: [0, 'auto'] as [number | 'auto', number | 'auto'],
         };
       case 'humidity':
         return {
           dataKey: 'humidity',
           color: '#3b82f6',
           name: 'Humidity (%)',
-          yAxisDomain: [0, 100] as const,
+          yAxisDomain: [0, 100] as [number, number],
         };
       case 'rainfall':
         return {
           dataKey: 'rainfall',
           color: '#06b6d4',
           name: 'Rainfall (mm)',
-          yAxisDomain: [0, 'auto'] as const,
+          yAxisDomain: [0, 'auto'] as [number | 'auto', number | 'auto'],
         };
     }
   };
