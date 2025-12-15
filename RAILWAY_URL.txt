@@ -1,0 +1,8 @@
+https://ecosense-production-6569.up.railway.app
+
+Use this URL for:
+- Frontend NEXT_PUBLIC_API_URL environment variable
+- Testing API endpoints
+- Health check: /health
+- API endpoint: /api/environment?city=Lahore
+
