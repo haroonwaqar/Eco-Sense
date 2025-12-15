@@ -42,7 +42,11 @@ export function AlertBanner({ alerts, onAcknowledge }: AlertBannerProps) {
   };
 
   const handleDismiss = (id: number) => {
-    setDismissed(new Set([...dismissed, id]));
+    setDismissed((prev) => {
+      const next = new Set(prev);
+      next.add(id);
+      return next;
+    });
     if (onAcknowledge) {
       onAcknowledge(id);
     }
