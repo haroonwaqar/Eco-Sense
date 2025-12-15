@@ -1,6 +1,8 @@
 import axios from 'axios';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+const API_URL =
+  process.env.NEXT_PUBLIC_API_URL ||
+  'https://ecosense-production-6569.up.railway.app';
 
 export interface EnvironmentalData {
   id: number;
@@ -127,7 +129,7 @@ export interface Alert {
   threshold?: number;
   timestamp: string;
   acknowledged: boolean;
-  source?: 'system' | 'national';
+  source?: 'system' | 'national' | 'pmd';
   alertId?: string;
   startTime?: string;
   endTime?: string;
@@ -189,10 +191,15 @@ export async function submitFeedback(feedback: FeedbackData): Promise<void> {
   }
 }
 
-export async function sendChatMessage(message: string): Promise<string> {
+export interface ChatReply {
+  reply: string;
+  metadata?: any;
+}
+
+export async function sendChatMessage(message: string): Promise<ChatReply> {
   try {
     const response = await axios.post(`${API_URL}/api/chat`, { message });
-    return response.data.reply;
+    return response.data;
   } catch (error: any) {
     if (error.response?.data?.detail) {
       throw new Error(error.response.data.detail);
