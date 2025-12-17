@@ -11,10 +11,10 @@ cmds = [
   "cd backend && npm install",
   "cd backend && npm run prisma:generate",
   "echo '🐍 Checking Python installation...'",
-  "which python3 || which python || echo '⚠️  Python not found - will try to install'",
+  "which python3 || which python || (echo '⚠️  Python not found - attempting manual installation...' && chmod +x install-python.sh && ./install-python.sh || echo '⚠️  Manual Python installation failed - will try during runtime')",
   "python3 --version || python --version || echo '⚠️  Python version check failed'",
   "echo '📦 Installing Python dependencies...'",
-  "cd Chatbot/backend && (python3 -m pip install --user -r requirements.txt || pip3 install --user -r requirements.txt || pip install --user -r requirements.txt || echo '⚠️  Python dependencies installation failed')",
+  "cd Chatbot/backend && (python3 -m pip install --user -r requirements.txt || pip3 install --user -r requirements.txt || pip install --user -r requirements.txt || echo '⚠️  Python dependencies installation failed - will retry at runtime')",
   "echo '✅ Build phase complete'"
 ]
 

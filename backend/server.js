@@ -62,6 +62,28 @@ try {
   // Ignore PATH update errors
 }
 
+// Function to attempt manual Python installation
+async function tryInstallPython() {
+  try {
+    console.log('🔧 Attempting to install Python manually...');
+    const installScript = join(__dirname, '..', 'install-python.sh');
+    const { execSync } = await import('child_process');
+    
+    // Make script executable and run it
+    execSync(`chmod +x ${installScript}`, { timeout: 5000 });
+    const result = execSync(`bash ${installScript}`, { 
+      encoding: 'utf8', 
+      timeout: 60000,
+      stdio: 'pipe'
+    });
+    console.log('📦 Python installation output:', result);
+    return true;
+  } catch (error) {
+    console.warn('⚠️  Manual Python installation failed:', error.message);
+    return false;
+  }
+}
+
 try {
   pythonCommand = findPythonCommandSync();
   if (pythonCommand) {
@@ -79,12 +101,28 @@ try {
       console.warn(`   ⚠️  Warning: Python found but not executable: ${e.message}`);
     }
   } else {
-    console.warn('⚠️  Python not found. Chatbot will be unavailable.');
-    console.warn('💡 For Railway: Ensure service root directory is set to root (not backend/)');
-    console.warn('💡 This allows Railway to detect nixpacks.toml and install Python');
-    console.warn('💡 Check Railway Settings → Root Directory should be empty or "/"');
-    console.warn('💡 Check Railway build logs for Python installation messages');
-    console.warn(`💡 Current PATH: ${process.env.PATH?.substring(0, 200)}...`);
+    console.warn('⚠️  Python not found. Attempting manual installation...');
+    
+    // Try to install Python manually (only in Railway/production)
+    if (process.env.NODE_ENV === 'production' || process.env.RAILWAY_ENVIRONMENT) {
+      const installed = await tryInstallPython();
+      if (installed) {
+        // Retry detection after installation
+        pythonCommand = findPythonCommandSync();
+        if (pythonCommand) {
+          console.log(`✅ Python installed and detected: ${pythonCommand}`);
+        }
+      }
+    }
+    
+    if (!pythonCommand) {
+      console.warn('⚠️  Python not found. Chatbot will be unavailable.');
+      console.warn('💡 For Railway: Ensure service root directory is set to root (not backend/)');
+      console.warn('💡 This allows Railway to detect nixpacks.toml and install Python');
+      console.warn('💡 Check Railway Settings → Root Directory should be empty or "/"');
+      console.warn('💡 Check Railway build logs for Python installation messages');
+      console.warn(`💡 Current PATH: ${process.env.PATH?.substring(0, 200)}...`);
+    }
   }
 } catch (error) {
   console.warn('⚠️  Error detecting Python:', error.message);
