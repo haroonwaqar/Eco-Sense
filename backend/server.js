@@ -86,13 +86,7 @@ app.use('/api/environment', environmentRoutes);
 app.use('/api/alerts', alertRoutes);
 app.use('/api/feedback', feedbackRoutes);
 
-// 404 handler (must be after all routes)
-app.use(notFoundHandler);
-
-// Error handler (must be last)
-app.use(errorHandler);
-
-// Chat API - calls Python script directly
+// Chat API - calls Python script directly (must be before 404 handler)
 app.post('/api/chat', 
   // Rate limiting middleware
   rateLimitMiddleware({
@@ -234,6 +228,12 @@ app.post('/api/chat',
     }
   })
 );
+
+// 404 handler (must be after all routes)
+app.use(notFoundHandler);
+
+// Error handler (must be last)
+app.use(errorHandler);
 
 // Health check
 app.get('/health', (req, res) => {
