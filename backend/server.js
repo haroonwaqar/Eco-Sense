@@ -37,6 +37,31 @@ const chatbotHandlerFile = join(chatbotPath, 'chat_handler.py');
 
 // Detect Python command at startup (cached)
 let pythonCommand = null;
+
+// Try to update PATH to include common Nixpacks Python locations
+try {
+  const currentPath = process.env.PATH || '';
+  const nixPaths = [
+    '/nix/store',
+    '/usr/bin',
+    '/usr/local/bin',
+  ];
+  
+  // Add Nix paths to PATH if not already present
+  let updatedPath = currentPath;
+  for (const nixPath of nixPaths) {
+    if (!currentPath.includes(nixPath)) {
+      updatedPath = `${nixPath}:${updatedPath}`;
+    }
+  }
+  if (updatedPath !== currentPath) {
+    process.env.PATH = updatedPath;
+    console.log('🔧 Updated PATH to include Nixpacks Python locations');
+  }
+} catch (e) {
+  // Ignore PATH update errors
+}
+
 try {
   pythonCommand = findPythonCommandSync();
   if (pythonCommand) {
@@ -45,14 +70,21 @@ try {
     try {
       const version = execSync(`${pythonCommand} --version`, { encoding: 'utf8', timeout: 2000 });
       console.log(`   Version: ${version.trim()}`);
+      
+      // Check if it's a full path or command
+      if (pythonCommand.includes('/')) {
+        console.log(`   Using full path: ${pythonCommand}`);
+      }
     } catch (e) {
-      // Ignore - Python command found, verification failed
+      console.warn(`   ⚠️  Warning: Python found but not executable: ${e.message}`);
     }
   } else {
     console.warn('⚠️  Python not found. Chatbot will be unavailable.');
     console.warn('💡 For Railway: Ensure service root directory is set to root (not backend/)');
     console.warn('💡 This allows Railway to detect nixpacks.toml and install Python');
     console.warn('💡 Check Railway Settings → Root Directory should be empty or "/"');
+    console.warn('💡 Check Railway build logs for Python installation messages');
+    console.warn(`💡 Current PATH: ${process.env.PATH?.substring(0, 200)}...`);
   }
 } catch (error) {
   console.warn('⚠️  Error detecting Python:', error.message);
