@@ -19,6 +19,7 @@ import { CONFIG, validateConfig } from './lib/config.js';
 import { errorHandler, notFoundHandler, asyncHandler } from './middleware/errorHandler.js';
 import { responseFormatter } from './middleware/responseFormatter.js';
 import { rateLimitMiddleware } from './middleware/rateLimiter.js';
+import { findPythonCommandSync } from './lib/pythonDetector.js';
 
 dotenv.config();
 
@@ -33,6 +34,20 @@ const __dirname = dirname(__filename);
 // Path to the Python chatbot backend
 const chatbotPath = join(__dirname, '..', 'Chatbot', 'backend');
 const chatbotHandlerFile = join(chatbotPath, 'chat_handler.py');
+
+// Detect Python command at startup (cached)
+let pythonCommand = null;
+try {
+  pythonCommand = findPythonCommandSync();
+  if (pythonCommand) {
+    console.log(`✅ Python detected: ${pythonCommand}`);
+  } else {
+    console.warn('⚠️  Python not found. Chatbot will be unavailable.');
+    console.warn('💡 Install Python 3.8+ and ensure it is in PATH');
+  }
+} catch (error) {
+  console.warn('⚠️  Error detecting Python:', error.message);
+}
 
 // Middleware
 // CORS configuration - allow frontend origins
@@ -111,6 +126,21 @@ app.post('/api/chat',
       });
     }
     
+    // Check if Python is available
+    if (!pythonCommand) {
+      // Try to detect Python again (in case it was installed after startup)
+      const detectedPython = findPythonCommandSync();
+      if (detectedPython) {
+        pythonCommand = detectedPython;
+        console.log(`✅ Python detected on request: ${pythonCommand}`);
+      } else {
+        return res.status(503).json({
+          error: 'Chat service unavailable',
+          detail: 'Python 3.8+ is required but not found. Please install Python and ensure it is in PATH. For Railway deployment, ensure Python is installed via nixpacks.toml or buildpack.',
+        });
+      }
+    }
+    
     const { message } = req.body;
     
     if (!message || !message.trim()) {
@@ -118,8 +148,6 @@ app.post('/api/chat',
     }
     
     try {
-      // Determine Python command based on platform
-      const pythonCommand = process.platform === 'win32' ? 'python' : 'python3';
       
       // Prepare input JSON
       const inputData = JSON.stringify({ message: message.trim() });
@@ -206,10 +234,12 @@ app.post('/api/chat',
       console.error('Error calling chatbot:', error.message);
       
       // Handle specific error cases
-      if (error.code === 'ENOENT') {
+      if (error.code === 'ENOENT' || error.message?.includes('not found in PATH')) {
+        // Clear cached Python command to force re-detection
+        pythonCommand = null;
         return res.status(503).json({
           error: 'Chat service unavailable',
-          detail: 'Python is not installed or not found in PATH. Please install Python 3.8+ and ensure it is accessible.',
+          detail: 'Python is not installed or not found in PATH. Please install Python 3.8+ and ensure it is accessible. For Railway deployment, ensure Python is installed via nixpacks.toml or buildpack.',
         });
       }
       
@@ -341,7 +371,12 @@ async function startServer() {
     
     // Chatbot is integrated directly - Python scripts called on-demand
     if (process.env.ENABLE_CHATBOT !== 'false') {
-      console.log(`🤖 Chatbot: Integrated (Python called on-demand)`);
+      if (pythonCommand) {
+        console.log(`🤖 Chatbot: Integrated (Python: ${pythonCommand})`);
+      } else {
+        console.log(`⚠️  Chatbot: Python not found - chatbot will be unavailable`);
+        console.log(`💡 Install Python 3.8+ or set ENABLE_CHATBOT=false to disable`);
+      }
     } else {
       console.log(`⚠️  Chatbot: Disabled (set ENABLE_CHATBOT=true to enable)`);
     }

@@ -38,10 +38,19 @@ PORT=8001
 
 ## Production Deploy
 **Backend → Railway**
-1) New project → Deploy from GitHub → root `backend/`
-2) Add env vars above (use pooled Neon URL)
-3) Deploy, then run: `railway run npm run prisma:migrate`
-4) Health check: `https://<backend>/health`
+1) New project → Deploy from GitHub → root directory (not `backend/`)
+2) **Important**: Railway will use `nixpacks.toml` in the root to install Python
+3) Add env vars above (use pooled Neon URL)
+4) Set `ENABLE_CHATBOT=true` if you want chatbot enabled
+5) Deploy, then run: `railway run cd backend && npm run prisma:migrate`
+6) Health check: `https://<backend>/health`
+7) Verify Python: Check logs for "✅ Python detected: python3" message
+
+**Python Installation (for Chatbot)**
+- The `nixpacks.toml` file in the root ensures Python 3.9 is installed
+- Python dependencies are installed during build: `pip install --user -r Chatbot/backend/requirements.txt`
+- If Python is not found, check Railway logs for build errors
+- Alternative: Use Railway's Python buildpack by adding a `runtime.txt` file with `python-3.9`
 
 **Frontend → Vercel**
 1) Import repo → root `frontend/`
@@ -60,9 +69,15 @@ PORT=8001
 - Migrations applied (`prisma:migrate`)
 
 ## Common fixes
-- DB timeouts: Neon may be paused; first hit wakes it. Ensure pooled URL + SSL params.
-- CORS: set `ALLOWED_ORIGINS` to your Vercel domain.
-- Chatbot 503: enable chatbot and point to deployed Python service.
+- **DB timeouts**: Neon may be paused; first hit wakes it. Ensure pooled URL + SSL params.
+- **CORS**: set `ALLOWED_ORIGINS` to your Vercel domain.
+- **Chatbot 503 "Python not found"**:
+  - Ensure `nixpacks.toml` exists in root directory
+  - Check Railway build logs for Python installation
+  - Verify `ENABLE_CHATBOT=true` is set
+  - Try redeploying - Railway should detect `nixpacks.toml` automatically
+  - Alternative: Add `runtime.txt` with `python-3.9` in root directory
+  - Check that `Chatbot/backend/requirements.txt` is accessible during build
 
 ## Additional Resources
 - Get OpenWeather API key: [openweathermap.org/api](https://openweathermap.org/api)

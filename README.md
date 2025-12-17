@@ -746,10 +746,25 @@ railway run --service backend npm run prisma:migrate
 
 The chatbot is integrated directly into the backend and runs on-demand. No separate deployment is needed. However, ensure:
 
-1. **Python is available** in your deployment environment (Railway includes Python by default)
+1. **Python is available** in your deployment environment:
+   - **Railway**: The `nixpacks.toml` file in the root directory ensures Python 3.9 is installed
+   - The build process automatically installs Python dependencies from `Chatbot/backend/requirements.txt`
+   - Check deployment logs for "✅ Python detected: python3" message
+   
 2. **Dependencies are installed**: The backend will call Python scripts from `Chatbot/backend/`
+   - Dependencies are installed during build via `nixpacks.toml`
+   
 3. **Environment variables**: Set `OPENWEATHER_API_KEY` for weather features
+
 4. **Enable/Disable**: Set `ENABLE_CHATBOT=true` to enable, `false` to disable
+
+**Troubleshooting Python Issues:**
+- If you see "Python is not installed or not found in PATH":
+  - Ensure `nixpacks.toml` exists in the root directory
+  - Check Railway build logs for Python installation errors
+  - Verify the build process completes successfully
+  - The backend automatically detects Python at startup and on each request
+  - Alternative: Add `runtime.txt` with `python-3.9` in root directory
 
 If you want to deploy the chatbot as a separate service (optional):
 

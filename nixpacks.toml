@@ -1,0 +1,21 @@
+# Nixpacks configuration for Railway deployment
+# This ensures Python 3.8+ is available for the chatbot
+
+[phases.setup]
+nixPkgs = ["nodejs-18_x", "python39", "pip"]
+
+[phases.install]
+cmds = [
+  "cd backend && npm install",
+  "cd backend && npm run prisma:generate",
+  "cd Chatbot/backend && pip install --user -r requirements.txt || pip3 install --user -r requirements.txt"
+]
+
+[phases.build]
+cmds = [
+  "cd backend && npm run build || true"
+]
+
+[start]
+cmd = "cd backend && npm start"
+
