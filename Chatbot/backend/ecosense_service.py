@@ -131,6 +131,84 @@ class EcoSenseService:
                 "message": str(e)
             }
     
+    def compute_risk_score(self, current_data: Dict[str, Any] | None, alerts: list[Dict[str, Any]] | None = None) -> Dict[str, Any]:
+        """
+        Compute a simple numeric risk score (0-100) and level based on
+        AQI, temperature and active alerts. This is meant for UX display
+        (e.g. risk meters), not for official safety decisions.
+        """
+        if not current_data:
+            return {
+                "score": 0,
+                "level": "unknown",
+                "reasons": ["No live environmental data available"],
+            }
+
+        aqi = current_data.get("aqi") or 0
+        temp = current_data.get("temperature") or 0
+        has_alerts = bool(alerts)
+        hazardous_alerts = [a for a in (alerts or []) if a.get("severity") == "hazardous"]
+        critical_alerts = [a for a in (alerts or []) if a.get("severity") == "critical"]
+
+        score = 0
+        reasons: list[str] = []
+
+        # AQI contribution (0–60)
+        if aqi >= 300:
+            score += 60
+            reasons.append("AQI in hazardous range (300+)")
+        elif aqi >= 200:
+            score += 45
+            reasons.append("AQI very unhealthy (200–299)")
+        elif aqi >= 150:
+            score += 35
+            reasons.append("AQI unhealthy for sensitive groups (150–199)")
+        elif aqi >= 100:
+            score += 20
+            reasons.append("AQI moderate (100–149)")
+        else:
+            score += 5
+            reasons.append("AQI good (<100)")
+
+        # Temperature contribution (0–20)
+        if temp >= 45:
+            score += 20
+            reasons.append("Extreme heat (45°C+)")
+        elif temp >= 40:
+            score += 15
+            reasons.append("Very hot (40–44°C)")
+        elif temp <= 0:
+            score += 10
+            reasons.append("Freezing temperatures (≤0°C)")
+
+        # Alerts contribution (0–20)
+        if hazardous_alerts:
+            score += 20
+            reasons.append("Active hazardous alerts in effect")
+        elif critical_alerts:
+            score += 12
+            reasons.append("Active critical alerts in effect")
+        elif has_alerts:
+            score += 5
+            reasons.append("Active warnings present")
+
+        score = max(0, min(100, score))
+
+        if score >= 75:
+            level = "extreme"
+        elif score >= 50:
+            level = "high"
+        elif score >= 25:
+            level = "medium"
+        else:
+            level = "low"
+
+        return {
+            "score": score,
+            "level": level,
+            "reasons": reasons,
+        }
+    
     def format_environmental_data(self, data: Dict[str, Any]) -> str:
         """
         Format environmental data into a readable message.

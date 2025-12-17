@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Leaf, Home, AlertTriangle, BarChart3, MessageSquare, User } from 'lucide-react';
+import { Leaf, Home, AlertTriangle, BarChart3, MessageSquare, PhoneCall, User } from 'lucide-react';
 
 export function TopNavigation() {
   const pathname = usePathname();
@@ -11,6 +11,7 @@ export function TopNavigation() {
     { href: '/', label: 'Dashboard', icon: Home },
     { href: '/chat', label: 'Chat', icon: MessageSquare },
     { href: '/alerts', label: 'Alerts', icon: AlertTriangle },
+    { href: '/emergency', label: 'Emergency', icon: PhoneCall },
     { href: '/history', label: 'History', icon: BarChart3 },
     { href: '/feedback', label: 'Feedback', icon: User },
   ];

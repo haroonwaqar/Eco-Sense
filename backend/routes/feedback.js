@@ -1,5 +1,6 @@
 import express from 'express';
 import prisma from '../lib/prisma.js';
+import { normalizeCity, parseNumberInRange, validateEmail, validateOptionalString } from '../lib/validation.js';
 
 const router = express.Router();
 
@@ -8,47 +9,50 @@ router.post('/', async (req, res) => {
   try {
     const { city, rating, comment, email } = req.body;
     
-    // Validation
-    if (!rating || isNaN(rating) || rating < 1 || rating > 5) {
+    const ratingResult = parseNumberInRange(rating, {
+      defaultValue: null,
+      min: 1,
+      max: 5,
+      name: 'rating',
+      message: 'Rating must be a number between 1 and 5'
+    });
+    if (!ratingResult.valid || ratingResult.value === null) {
       return res.status(400).json({
         success: false,
-        error: 'Rating must be a number between 1 and 5'
+        error: ratingResult.message
       });
     }
     
-    // Validate city if provided
-    if (city && (typeof city !== 'string' || city.trim().length === 0 || city.length > 100)) {
+    const cityResult = city ? normalizeCity(city, null) : { valid: true, city: null };
+    if (!cityResult.valid) {
       return res.status(400).json({
         success: false,
-        error: 'Invalid city name. City must be between 1 and 100 characters.'
+        error: cityResult.message
       });
     }
     
-    // Validate email if provided
-    if (email && typeof email === 'string' && email.trim().length > 0) {
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      if (!emailRegex.test(email.trim())) {
-        return res.status(400).json({
-          success: false,
-          error: 'Invalid email format'
-        });
-      }
-    }
-    
-    // Validate comment length if provided
-    if (comment && typeof comment === 'string' && comment.length > 5000) {
+    const emailResult = validateEmail(email);
+    if (!emailResult.valid) {
       return res.status(400).json({
         success: false,
-        error: 'Comment must be less than 5000 characters'
+        error: emailResult.message
+      });
+    }
+    
+    const commentResult = validateOptionalString(comment, { min: 0, max: 5000, name: 'Comment' });
+    if (!commentResult.valid) {
+      return res.status(400).json({
+        success: false,
+        error: commentResult.message
       });
     }
     
     const feedback = await prisma.feedback.create({
       data: {
-        city: city?.trim() || null,
-        rating: parseInt(rating, 10),
-        comment: comment?.trim() || null,
-        email: email?.trim() || null,
+        city: cityResult.city,
+        rating: ratingResult.value,
+        comment: commentResult.value,
+        email: emailResult.email,
         status: 'new'
       }
     });

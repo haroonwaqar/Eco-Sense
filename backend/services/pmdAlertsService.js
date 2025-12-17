@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { load } from 'cheerio';
 import prisma from '../lib/prisma.js';
+import { PAKISTANI_CITIES } from '../lib/cities.js';
 
 const PMD_ALERTS_URL = 'https://www.pmd.gov.pk/en/latest-weather-alerts.php';
 
@@ -306,22 +307,7 @@ function determineSeverity(text) {
  * Extract mentioned cities from text
  */
 function extractCities(text) {
-  const pakistaniCities = [
-    'Lahore', 'Karachi', 'Islamabad', 'Rawalpindi', 'Faisalabad', 'Multan',
-    'Peshawar', 'Quetta', 'Sialkot', 'Gujranwala', 'Hyderabad', 'Sargodha',
-    'Bahawalpur', 'Sukkur', 'Larkana', 'Sheikhupura', 'Rahim Yar Khan',
-    'Gujrat', 'Kasur', 'Mardan', 'Mingora', 'Nawabshah', 'Chiniot', 'Kotri',
-    'Khanpur', 'Hafizabad', 'Kohat', 'Jacobabad', 'Shikarpur', 'Muzaffarabad',
-    'Gujranwala', 'Jhang', 'Sahiwal', 'Okara', 'Wah Cantonment', 'Dera Ghazi Khan',
-    'Mirpur Khas', 'Chaman', 'Jhelum', 'Sadiqabad', 'Nawabshah', 'Chishtian',
-    'Kot Addu', 'Dadu', 'Gojra', 'Muridke', 'Abbottabad', 'Bahawalnagar',
-    'Pakpattan', 'Tando Adam', 'Khuzdar', 'Jaranwala', 'Ahmadpur East',
-    'Vihari', 'New Mirpur', 'Kamalia', 'Kotri', 'Hassan Abdal', 'Nowshera',
-    'Charsadda', 'Chakwal', 'Mianwali', 'Bhakkar', 'Kharian', 'Mian Channun',
-    'Bhalwal', 'Zahir Pir', 'Dera Ismail Khan', 'Kandhkot', 'Umarkot'
-  ];
-  
-  const mentioned = pakistaniCities.filter(city => 
+  const mentioned = PAKISTANI_CITIES.filter(city => 
     text.includes(city) || text.includes(city.toLowerCase())
   );
   

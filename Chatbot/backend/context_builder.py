@@ -94,7 +94,15 @@ class ContextBuilder:
                     "average_temperature": yesterday_data.get("summary", {}).get("averageTemperature")
                 }
                 context["data_sources"].append("yesterday_data")
-        
+
+        # Compute risk score when we have current data (and optionally alerts)
+        if context.get("current_data"):
+            risk = self.ecosense_service.compute_risk_score(
+                context.get("current_data"),
+                context.get("active_alerts")
+            )
+            context["risk"] = risk
+
         return context
     
     def _parse_time_range(self, time_range: str) -> int:

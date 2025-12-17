@@ -250,7 +250,7 @@ Give 2-3 additional practical, actionable tips that complement the safety recomm
         
         return "\n".join(recommendations) + "\n\n💡 **Additional Tips:**\n" + ai_summary
     
-    def generate_response(self, user_message: str) -> str:
+    def generate_response(self, user_message: str) -> Dict[str, Any]:
         """
         Generate response using the core architecture:
         1. Analyze intent
@@ -276,17 +276,46 @@ Give 2-3 additional practical, actionable tips that complement the safety recomm
         context = self.safety_layer.add_safety_context(context)
         
         # Step 3: Generate AI Response
-        response = self.response_generator.generate_response(intent, context)
+        response_text = self.response_generator.generate_response(intent, context)
         
         # Step 4: Safety Validation
-        safety_result = self.safety_layer.validate_response(response, context)
+        safety_result = self.safety_layer.validate_response(response_text, context)
         
+        reply = safety_result["response"]
+
+        # If unsafe, generate a safe fallback
         if not safety_result["safe"]:
-            # If unsafe, generate a safe fallback
-            response = self._generate_safe_fallback(context)
-        
-        # Return validated response
-        return safety_result["response"]
+            reply = self._generate_safe_fallback(context)
+
+        # Explicit scope note for non-climate/general questions
+        metadata: Dict[str, Any] = {}
+        city = context.get("city", "Lahore")
+        metadata["intent"] = intent.value
+        metadata["city"] = city
+        metadata["dataSources"] = context.get("data_sources", [])
+        metadata["risk"] = context.get("risk")
+        metadata["hasActiveAlerts"] = len(context.get("active_alerts", [])) > 0
+        metadata["links"] = {
+            "dashboard": f"/?city={city}",
+            "history_30d": f"/history?city={city}&range=30d",
+            "alerts": f"/alerts?city={city}",
+        }
+
+        if intent in (Intent.GENERAL_INFO, Intent.UNKNOWN):
+            scope_note = (
+                "ℹ️ I’m focused on environment, weather, air quality and climate for Pakistan. "
+                "I’ll answer your question from that perspective where possible.\n\n"
+            )
+            if not reply.startswith("ℹ️ I’m focused"):
+                reply = scope_note + reply
+            metadata["scopeNote"] = (
+                "Assistant is specialized in environment, weather, air quality and climate (Pakistan-focused)."
+            )
+
+        return {
+            "reply": reply,
+            "metadata": metadata,
+        }
     
     def _generate_safe_fallback(self, context: Dict[str, Any]) -> str:
         """Generate a safe fallback response if safety check fails"""

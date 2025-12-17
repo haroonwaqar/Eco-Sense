@@ -1,36 +1,49 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import { fetchCurrentEnvironment, EnvironmentalData, fetchAlerts, acknowledgeAlert, Alert } from '@/lib/api';
-import { Thermometer, Droplets, Wind, CloudRain, RefreshCw, Gauge, Eye, Cloud, Snowflake, Sun, Moon, Compass } from 'lucide-react';
+import { Thermometer, Droplets, Wind, CloudRain, RefreshCw, Gauge, Eye, Cloud, Snowflake, Sun, Moon, AlertTriangle } from 'lucide-react';
 import { AlertBanner } from '@/components/AlertBanner';
 import { DataStatusChip } from '@/components/DataStatusChip';
 import { LiveStatCard } from '@/components/LiveStatCard';
 import { TopNavigation } from '@/components/TopNavigation';
+import { CitySelector } from '@/components/CitySelector';
+import {
+  getAQIStatus,
+  getAQIStatusText,
+  getTemperatureStatus,
+  getHumidityStatus,
+  getRainfallStatus,
+  getDataStatus,
+  convertWindSpeedToKmh,
+} from '@/lib/environmentUtils';
+import { getNaturalHazards } from '@/lib/hazardDetection';
+import { DEFAULT_CITY, REFRESH_INTERVAL } from '@/lib/constants';
 
 export default function Dashboard() {
   const [data, setData] = useState<EnvironmentalData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [city, setCity] = useState('Lahore');
+  const [city, setCity] = useState<string>(DEFAULT_CITY);
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [loadingAlerts, setLoadingAlerts] = useState(false);
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
       const result = await fetchCurrentEnvironment(city);
       setData(result);
-    } catch (err: any) {
-      setError(err.message || 'Failed to fetch environmental data');
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Failed to fetch environmental data';
+      setError(errorMessage);
       console.error('Error fetching data:', err);
     } finally {
       setLoading(false);
     }
-  };
+  }, [city]);
 
-  const fetchAlertsData = async (refreshNational: boolean = false) => {
+  const fetchAlertsData = useCallback(async (refreshNational: boolean = false) => {
     try {
       setLoadingAlerts(true);
       const alertsData = await fetchAlerts(city, 24, refreshNational);
@@ -40,73 +53,46 @@ export default function Dashboard() {
     } finally {
       setLoadingAlerts(false);
     }
-  };
+  }, [city]);
 
   useEffect(() => {
     fetchData();
     fetchAlertsData(true); // Refresh national alerts on initial load
-    // Auto-refresh every 60 seconds
+    // Auto-refresh at defined interval
     const interval = setInterval(() => {
       fetchData();
       fetchAlertsData(false); // Don't refresh national alerts on every auto-refresh (rate limit)
-    }, 60000);
+    }, REFRESH_INTERVAL);
     return () => clearInterval(interval);
-  }, [city]);
+  }, [city, fetchData, fetchAlertsData]);
 
-  const handleAcknowledgeAlert = async (alertId: number) => {
+  const handleAcknowledgeAlert = useCallback(async (alertId: number) => {
     try {
       await acknowledgeAlert(alertId);
-      setAlerts(alerts.filter(a => a.id !== alertId));
+      setAlerts((prevAlerts) => prevAlerts.filter((a) => a.id !== alertId));
     } catch (err) {
       console.error('Error acknowledging alert:', err);
     }
-  };
+  }, []);
 
-  const getAQIStatus = (aqi: number): 'safe' | 'moderate' | 'unhealthy' | 'hazardous' => {
-    if (aqi <= 50) return 'safe';
-    if (aqi <= 100) return 'moderate';
-    if (aqi <= 200) return 'unhealthy';
-    return 'hazardous';
-  };
+  const handleManualRefresh = useCallback(() => {
+    fetchData();
+    fetchAlertsData(true); // Refresh national alerts on manual refresh
+  }, [fetchData, fetchAlertsData]);
 
-  const getAQIStatusText = (aqi: number) => {
-    if (aqi <= 50) return 'Good';
-    if (aqi <= 100) return 'Moderate';
-    if (aqi <= 150) return 'Unhealthy for Sensitive';
-    if (aqi <= 200) return 'Unhealthy';
-    if (aqi <= 300) return 'Very Unhealthy';
-    return 'Hazardous';
-  };
+  // Memoized computed values
+  const dataStatus = useMemo(() => getDataStatus(error, data?.isStale), [error, data?.isStale]);
+  
+  const hasHazardousAlert = useMemo(
+    () => alerts.some((a) => a.severity === 'hazardous' && !a.acknowledged),
+    [alerts]
+  );
 
-  const getTemperatureStatus = (temp: number): 'safe' | 'moderate' | 'unhealthy' | 'hazardous' => {
-    if (temp >= 0 && temp <= 35) return 'safe';
-    if (temp > 35 && temp <= 40) return 'moderate';
-    if (temp > 40 && temp <= 45) return 'unhealthy';
-    return 'hazardous';
-  };
+  const hazards = useMemo(() => {
+    if (!data) return [];
+    return getNaturalHazards(data);
+  }, [data]);
 
-  const getHumidityStatus = (humidity: number): 'safe' | 'moderate' | 'unhealthy' | 'hazardous' => {
-    if (humidity >= 30 && humidity <= 70) return 'safe';
-    if (humidity > 70 && humidity <= 85) return 'moderate';
-    if (humidity > 85 && humidity <= 95) return 'unhealthy';
-    return 'hazardous';
-  };
-
-  const getRainfallStatus = (rainfall: number | null | undefined): 'safe' | 'moderate' | 'unhealthy' | 'hazardous' => {
-    if (!rainfall || rainfall === 0) return 'safe';
-    if (rainfall > 0 && rainfall <= 10) return 'safe';
-    if (rainfall > 10 && rainfall <= 50) return 'moderate';
-    if (rainfall > 50 && rainfall <= 100) return 'unhealthy';
-    return 'hazardous';
-  };
-
-  const getDataStatus = (): 'live' | 'stale' | 'error' => {
-    if (error) return 'error';
-    if (data?.isStale) return 'stale';
-    return 'live';
-  };
-
-  const hasHazardousAlert = alerts.some(a => a.severity === 'hazardous' && !a.acknowledged);
 
   return (
     <div className="min-h-screen bg-[#F7FDF9]">
@@ -128,41 +114,14 @@ export default function Dashboard() {
               <p className="text-gray-600 text-lg">Data auto-updates every 60 seconds.</p>
             </div>
             <div className="flex items-center gap-3">
-              <DataStatusChip status={getDataStatus()} />
+              <DataStatusChip status={dataStatus} />
             </div>
           </div>
         </div>
 
         {/* City Selector */}
         <div className="mb-6">
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
-            Select City
-          </label>
-          <select
-            value={city}
-            onChange={(e) => setCity(e.target.value)}
-            className="px-4 py-2 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-[#2A7E6A] focus:border-[#2A7E6A] bg-white"
-          >
-            <option value="Lahore">Lahore</option>
-            <option value="Karachi">Karachi</option>
-            <option value="Islamabad">Islamabad</option>
-            <option value="London">London</option>
-            <option value="New York">New York</option>
-            <option value="Tokyo">Tokyo</option>
-            <option value="Paris">Paris</option>
-            <option value="Delhi">Delhi</option>
-            <option value="Mumbai">Mumbai</option>
-            <option value="Dubai">Dubai</option>
-            <option value="Singapore">Singapore</option>
-            <option value="Sydney">Sydney</option>
-            <option value="Melbourne">Melbourne</option>
-            <option value="Beijing">Beijing</option>
-            <option value="Shanghai">Shanghai</option>
-            <option value="Los Angeles">Los Angeles</option>
-            <option value="Chicago">Chicago</option>
-            <option value="Toronto">Toronto</option>
-            <option value="Bangalore">Bangalore</option>
-          </select>
+          <CitySelector value={city} onChange={(newCity) => setCity(newCity)} />
         </div>
 
         {/* Loading State */}
@@ -189,8 +148,8 @@ export default function Dashboard() {
 
         {/* Data Cards */}
         {data && (
-          <>
-            {/* Primary Metrics - 4 cards */}
+            <>
+              {/* Primary Metrics - 4 cards */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
               {/* AQI Card */}
               <LiveStatCard
@@ -235,7 +194,7 @@ export default function Dashboard() {
               {/* Wind Speed Card */}
               <LiveStatCard
                 title="Wind Speed"
-                value={data.windSpeed !== undefined ? `${(data.windSpeed * 3.6).toFixed(1)} km/h` : 'N/A'}
+                value={data.windSpeed !== undefined ? `${convertWindSpeedToKmh(data.windSpeed).toFixed(1)} km/h` : 'N/A'}
                 status="safe"
                 icon={<Wind className="w-5 h-5" />}
                 subtitle={data.windDirection !== undefined ? `Direction: ${data.windDirection}°` : 'No data'}
@@ -276,7 +235,7 @@ export default function Dashboard() {
             </div>
 
             {/* Extended Info Section */}
-            {(data.tempMin || data.tempMax || data.sunrise || data.sunset || data.country) && (
+            {(data.tempMin || data.tempMax || data.sunrise || data.sunset || data.country || data.timestamp) && (
               <div className="bg-white rounded-xl p-6 shadow-md mb-6">
                 <h3 className="text-lg font-semibold text-gray-800 mb-4">Additional Information</h3>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -290,6 +249,12 @@ export default function Dashboard() {
                     <div>
                       <p className="text-sm text-gray-600">Max Temperature</p>
                       <p className="text-lg font-semibold text-gray-800">{data.tempMax.toFixed(1)}°C</p>
+                    </div>
+                  )}
+                  {data.country && (
+                    <div>
+                      <p className="text-sm text-gray-600">Country</p>
+                      <p className="text-lg font-semibold text-gray-800">{data.country}</p>
                     </div>
                   )}
                   {data.sunrise && (
@@ -309,6 +274,15 @@ export default function Dashboard() {
                       </p>
                       <p className="text-lg font-semibold text-gray-800">
                         {new Date(data.sunset).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
+                      </p>
+                    </div>
+                  )}
+                  {data.timestamp && (
+                    <div className="col-span-2">
+                      <p className="text-sm text-gray-600">Last Updated</p>
+                      <p className="text-lg font-semibold text-gray-800">
+                        {new Date(data.timestamp).toLocaleString()}
+                        {data.isStale && ' (stale)'}
                       </p>
                     </div>
                   )}
@@ -345,13 +319,58 @@ export default function Dashboard() {
                       <p className="text-lg font-semibold text-gray-800">{data.aqiComponents.no2.toFixed(1)} μg/m³</p>
                     </div>
                   )}
+                  {data.aqiComponents.so2 !== undefined && (
+                    <div>
+                      <p className="text-sm text-gray-600">SO₂</p>
+                      <p className="text-lg font-semibold text-gray-800">{data.aqiComponents.so2.toFixed(1)} μg/m³</p>
+                    </div>
+                  )}
+                  {data.aqiComponents.co !== undefined && (
+                    <div>
+                      <p className="text-sm text-gray-600">CO</p>
+                      <p className="text-lg font-semibold text-gray-800">{data.aqiComponents.co.toFixed(1)} μg/m³</p>
+                    </div>
+                  )}
+                  {data.aqiComponents.nh3 !== undefined && (
+                    <div>
+                      <p className="text-sm text-gray-600">NH₃</p>
+                      <p className="text-lg font-semibold text-gray-800">{data.aqiComponents.nh3.toFixed(1)} μg/m³</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Wind & Pressure Details */}
+            {(data.windGust !== undefined || data.seaLevel !== undefined || data.groundLevel !== undefined) && (
+              <div className="bg-white rounded-xl p-6 shadow-md mb-6">
+                <h3 className="text-lg font-semibold text-gray-800 mb-4">Wind & Pressure Details</h3>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {data.windGust !== undefined && (
+                    <div>
+                      <p className="text-sm text-gray-600">Wind Gust</p>
+                      <p className="text-lg font-semibold text-gray-800">{convertWindSpeedToKmh(data.windGust).toFixed(1)} km/h</p>
+                    </div>
+                  )}
+                  {data.seaLevel !== undefined && (
+                    <div>
+                      <p className="text-sm text-gray-600">Sea Level Pressure</p>
+                      <p className="text-lg font-semibold text-gray-800">{data.seaLevel.toFixed(0)} hPa</p>
+                    </div>
+                  )}
+                  {data.groundLevel !== undefined && (
+                    <div>
+                      <p className="text-sm text-gray-600">Ground Level Pressure</p>
+                      <p className="text-lg font-semibold text-gray-800">{data.groundLevel.toFixed(0)} hPa</p>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
 
             {/* Hourly Forecast */}
             {data.hourlyForecast && data.hourlyForecast.length > 0 && (
-              <div className="bg-white rounded-xl p-6 shadow-md">
+              <div className="bg-white rounded-xl p-6 shadow-md mb-6">
                 <h3 className="text-lg font-semibold text-gray-800 mb-4">24-Hour Forecast</h3>
                 <div className="overflow-x-auto">
                   <div className="flex gap-4 pb-4">
@@ -371,7 +390,38 @@ export default function Dashboard() {
                 </div>
               </div>
             )}
-          </>
+
+            {/* Natural Hazards Section */}
+            {hazards.length > 0 && (
+              <div className="bg-white rounded-xl p-6 shadow-md mb-6">
+                <div className="flex items-center gap-2 mb-4">
+                  <AlertTriangle className="w-6 h-6 text-orange-500" />
+                  <h3 className="text-lg font-semibold text-gray-800">Natural Hazards</h3>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {hazards.map((hazard, idx) => (
+                    <div
+                      key={idx}
+                      className={`${hazard.color} text-white rounded-lg p-4 flex items-start gap-3 shadow-md`}
+                    >
+                      <div className="flex-shrink-0 mt-0.5">
+                        {hazard.icon}
+                      </div>
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 mb-1">
+                          <h4 className="font-semibold text-sm">{hazard.title}</h4>
+                          <span className="text-xs bg-white/20 px-2 py-0.5 rounded capitalize">
+                            {hazard.severity}
+                          </span>
+                        </div>
+                        <p className="text-sm text-white/90">{hazard.description}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            </>
         )}
 
         {/* Manual Refresh Button */}
@@ -379,10 +429,7 @@ export default function Dashboard() {
           <div className="mt-6 flex justify-end">
             <div className="flex gap-3">
               <button
-                onClick={() => {
-                  fetchData();
-                  fetchAlertsData(true); // Refresh national alerts on manual refresh
-                }}
+                onClick={handleManualRefresh}
                 disabled={loading}
                 className="flex items-center gap-2 px-5 py-2.5 bg-[#2A7E6A] text-white rounded-xl hover:bg-[#1f5f4f] transition-all disabled:opacity-50 shadow-md font-medium"
               >

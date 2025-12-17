@@ -1,10 +1,11 @@
 import prisma from '../lib/prisma.js';
 import axios from 'axios';
+import { CONFIG } from '../lib/config.js';
 
-// Configuration
-const STALE_DATA_THRESHOLD_MINUTES = 30; // Data older than 30 minutes is considered stale
-const MAX_RETRIES = 3;
-const RETRY_DELAY_MS = 2000; // 2 seconds
+// Use configuration from config file
+const STALE_DATA_THRESHOLD_MINUTES = CONFIG.STALE_DATA_THRESHOLD_MINUTES;
+const MAX_RETRIES = CONFIG.MAX_RETRIES;
+const RETRY_DELAY_MS = CONFIG.RETRY_DELAY_MS;
 
 /**
  * Retry a function with exponential backoff

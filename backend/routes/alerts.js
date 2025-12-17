@@ -1,5 +1,7 @@
 import express from 'express';
 import prisma from '../lib/prisma.js';
+import { normalizeCity, parseNumberInRange } from '../lib/validation.js';
+import { isPakistaniCity } from '../lib/cities.js';
 import { getActiveAlerts, acknowledgeAlert, storeNationalWeatherAlerts } from '../services/alertService.js';
 import { fetchNationalWeatherAlertsForCity } from '../services/environmentService.js';
 
@@ -8,25 +10,30 @@ const router = express.Router();
 // GET /api/alerts?city=Lahore&hours=24 - Get active alerts for a city
 router.get('/', async (req, res) => {
   try {
-    const city = (req.query.city || 'Lahore').trim();
-    const hours = parseInt(req.query.hours) || 24;
+    const cityResult = normalizeCity(req.query.city);
+    if (!cityResult.valid) {
+      return res.status(400).json({
+        success: false,
+        error: cityResult.message
+      });
+    }
+    const city = cityResult.city;
+
+    const hoursResult = parseNumberInRange(req.query.hours, {
+      defaultValue: 24,
+      min: 1,
+      max: 168,
+      name: 'hours',
+      message: 'Invalid hours. Hours must be between 1 and 168 (7 days).'
+    });
+    if (!hoursResult.valid) {
+      return res.status(400).json({
+        success: false,
+        error: hoursResult.message
+      });
+    }
+    const hours = hoursResult.value;
     const refreshNational = req.query.refreshNational === 'true'; // Option to refresh national alerts
-    
-    // Validate city name
-    if (!city || city.length === 0 || city.length > 100) {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid city name. City must be between 1 and 100 characters.'
-      });
-    }
-    
-    // Validate hours
-    if (isNaN(hours) || hours < 1 || hours > 168) {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid hours. Hours must be between 1 and 168 (7 days).'
-      });
-    }
     
     // If requested, fetch fresh national weather alerts
     if (refreshNational) {
@@ -41,7 +48,7 @@ router.get('/', async (req, res) => {
       }
       
       // Also refresh PMD alerts for Pakistani cities
-      if (['Lahore', 'Karachi', 'Islamabad', 'Rawalpindi', 'Peshawar', 'Quetta', 'Multan', 'Faisalabad'].includes(city)) {
+      if (isPakistaniCity(city)) {
         try {
           const { storePMDAlerts } = await import('../services/pmdAlertsService.js');
           await storePMDAlerts();

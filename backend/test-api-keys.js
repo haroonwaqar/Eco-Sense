@@ -4,7 +4,7 @@ import axios from 'axios';
 dotenv.config();
 
 const OPENWEATHER_API_KEY = process.env.OPENWEATHER_API_KEY;
-const AQICN_API_KEY = process.env.AQICN_API_KEY || 'demo';
+const AQICN_API_KEY = process.env.AQICN_API_KEY || '9f1103726093bd307fee7132a2fc6bd3871ee23b';
 
 console.log('🔍 Testing API Keys...\n');
 
@@ -42,7 +42,7 @@ if (!OPENWEATHER_API_KEY || OPENWEATHER_API_KEY === 'your_openweather_api_key_he
 }
 
 // Test AQICN API
-console.log('✅ AQICN_API_KEY:', AQICN_API_KEY === 'demo' ? 'Using demo token' : 'Custom token set');
+console.log('✅ AQICN_API_KEY:', AQICN_API_KEY ? 'API key set' : 'No API key');
 console.log('   Testing AQICN API...');
 
 try {

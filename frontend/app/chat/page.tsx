@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import { sendChatMessage } from '@/lib/api';
+import { sendChatMessage, ChatReply } from '@/lib/api';
 import { ChatMessage } from '@/components/chat/ChatMessage';
 import { MessageInput } from '@/components/chat/MessageInput';
 import { LoadingIndicator } from '@/components/chat/LoadingIndicator';
@@ -13,9 +13,15 @@ import { TopNavigation } from '@/components/TopNavigation';
  * This component manages the chat state and coordinates between
  * the message display, input, and API communication.
  */
+interface ChatMessageEntry {
+  role: 'user' | 'ai';
+  content: string;
+  metadata?: any;
+}
+
 export default function ChatPage() {
   // State to store all messages (both user and AI)
-  const [messages, setMessages] = useState<Array<{ role: 'user' | 'ai'; content: string }>>([]);
+  const [messages, setMessages] = useState<ChatMessageEntry[]>([]);
   
   // State to track if we're currently waiting for an AI response
   const [isLoading, setIsLoading] = useState(false);
@@ -32,6 +38,31 @@ export default function ChatPage() {
    */
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
+
+  // Load conversation from localStorage on mount
+  useEffect(() => {
+    try {
+      const stored = window.localStorage.getItem('ecosense_chat_v1');
+      if (stored) {
+        const parsed = JSON.parse(stored) as ChatMessageEntry[];
+        if (Array.isArray(parsed)) {
+          setMessages(parsed);
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  // Persist latest messages (truncate to last 40) whenever they change
+  useEffect(() => {
+    try {
+      const toStore = messages.slice(-40);
+      window.localStorage.setItem('ecosense_chat_v1', JSON.stringify(toStore));
+    } catch {
+      // ignore storage errors
+    }
   }, [messages]);
 
   /**
@@ -57,10 +88,10 @@ export default function ChatPage() {
 
     try {
       // Call the API to get AI response
-      const reply = await sendChatMessage(message);
+      const reply: ChatReply = await sendChatMessage(message);
       
-      // Add AI response to the chat
-      const aiMessage = { role: 'ai' as const, content: reply };
+      // Add AI response to the chat (store metadata for future UI use)
+      const aiMessage: ChatMessageEntry = { role: 'ai', content: reply.reply, metadata: reply.metadata };
       setMessages(prev => [...prev, aiMessage]);
       
     } catch (err) {
@@ -70,8 +101,8 @@ export default function ChatPage() {
       console.error('Error sending message:', err);
       
       // Optionally add an error message to the chat
-      const errorChatMessage = { 
-        role: 'ai' as const, 
+      const errorChatMessage: ChatMessageEntry = { 
+        role: 'ai', 
         content: `Sorry, I encountered an error: ${errorMessage}` 
       };
       setMessages(prev => [...prev, errorChatMessage]);

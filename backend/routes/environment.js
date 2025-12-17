@@ -1,5 +1,6 @@
 import express from 'express';
 import prisma from '../lib/prisma.js';
+import { normalizeCity, parseNumberInRange } from '../lib/validation.js';
 import { fetchAndStoreEnvironmentalData } from '../services/environmentService.js';
 
 const router = express.Router();
@@ -7,15 +8,14 @@ const router = express.Router();
 // GET /api/environment?city=Lahore - Get latest environmental data
 router.get('/', async (req, res) => {
   try {
-    const city = (req.query.city || 'Lahore').trim();
-    
-    // Validate city name
-    if (!city || city.length === 0 || city.length > 100) {
+    const cityResult = normalizeCity(req.query.city);
+    if (!cityResult.valid) {
       return res.status(400).json({
         success: false,
-        error: 'Invalid city name. City must be between 1 and 100 characters.'
+        error: cityResult.message
       });
     }
+    const city = cityResult.city;
     
     // Fetch fresh data from APIs (will return data even if database write fails)
     const freshData = await fetchAndStoreEnvironmentalData(city);
@@ -74,8 +74,7 @@ router.get('/', async (req, res) => {
     
     res.status(statusCode).json({
       success: false,
-      error: error.message || 'Failed to fetch environment data',
-      message: error.message || 'Failed to fetch environment data'
+      error: error.message || 'Failed to fetch environment data'
     });
   }
 });
@@ -83,28 +82,33 @@ router.get('/', async (req, res) => {
 // GET /api/environment/history?city=Lahore&range=7d - Get historical data
 router.get('/history', async (req, res) => {
   try {
-    const city = (req.query.city || 'Lahore').trim();
+    const cityResult = normalizeCity(req.query.city);
+    if (!cityResult.valid) {
+      return res.status(400).json({
+        success: false,
+        error: cityResult.message
+      });
+    }
+    const city = cityResult.city;
     const range = (req.query.range || '7d').trim(); // 7d, 30d, etc.
     const useAPI = req.query.useAPI === 'true'; // Option to force API fetch
     
-    // Validate city name
-    if (!city || city.length === 0 || city.length > 100) {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid city name. City must be between 1 and 100 characters.'
-      });
-    }
-    
     // Parse range (e.g., "7d" = 7 days)
-    const days = parseInt(range.replace('d', '')) || 7;
-    
-    // Validate range
-    if (isNaN(days) || days < 1 || days > 365) {
+    const daysParsed = parseInt(range.replace('d', '')) || 7;
+    const rangeResult = parseNumberInRange(daysParsed, {
+      defaultValue: 7,
+      min: 1,
+      max: 365,
+      name: 'range',
+      message: 'Invalid range. Range must be between 1 and 365 days (e.g., "7d", "30d", "365d").'
+    });
+    if (!rangeResult.valid) {
       return res.status(400).json({
         success: false,
-        error: 'Invalid range. Range must be between 1 and 365 days (e.g., "7d", "30d", "365d").'
+        error: rangeResult.message
       });
     }
+    const days = rangeResult.value;
     const startDate = new Date();
     startDate.setDate(startDate.getDate() - days);
     const endDate = new Date();

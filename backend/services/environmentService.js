@@ -1,9 +1,10 @@
 import axios from 'axios';
 import prisma from '../lib/prisma.js';
 import { checkAndCreateAlerts } from './alertService.js';
+import { isPakistaniCity } from '../lib/cities.js';
 
 const OPENWEATHER_API_KEY = process.env.OPENWEATHER_API_KEY;
-const AQICN_API_KEY = process.env.AQICN_API_KEY || 'demo'; // AQICN has a demo token
+const AQICN_API_KEY = process.env.AQICN_API_KEY || '9f1103726093bd307fee7132a2fc6bd3871ee23b';
 
 /**
  * Get coordinates for a city using OpenWeather Geocoding API
@@ -54,8 +55,8 @@ export async function fetchHistoricalWeatherFromOpenWeather(city, startDate, end
     const coords = await getCityCoordinates(city);
     
     // Calculate number of days - ensure dates are in the past
-    const start = new Date(startDate);
-    const end = new Date(endDate);
+    let start = new Date(startDate);
+    let end = new Date(endDate);
     const now = new Date();
     
     // Ensure we don't request future dates
@@ -131,7 +132,9 @@ export async function fetchHistoricalWeatherFromOpenWeather(city, startDate, end
           
           if (pollutionResponse.data.list && pollutionResponse.data.list.length > 0) {
             const pollution = pollutionResponse.data.list[0];
-            const aqiMap = { 1: 50, 2: 100, 3: 150, 4: 200, 5: 300 };
+            // OpenWeather level 5 represents "Very Poor" which covers 201-500 on standard AQI scale
+            // Using 400 as a representative value for level 5 to allow values above 300
+            const aqiMap = { 1: 50, 2: 100, 3: 150, 4: 200, 5: 400 };
             pollutionData = {
               aqi: aqiMap[pollution.main.aqi] || 100,
               components: pollution.components
@@ -300,12 +303,14 @@ async function fetchAirPollutionData(lat, lon) {
     const main = airQuality.main;
     
     // Convert OpenWeather AQI (1-5) to standard AQI (0-500)
+    // OpenWeather level 5 represents "Very Poor" which covers 201-500 on standard AQI scale
+    // Using 400 as a representative value for level 5 to allow values above 300
     const aqiMap = {
-      1: 50,   // Good
-      2: 100,  // Fair
-      3: 150,  // Moderate
-      4: 200,  // Poor
-      5: 300   // Very Poor
+      1: 50,   // Good (0-50)
+      2: 100,  // Fair (51-100)
+      3: 150,  // Moderate (101-150)
+      4: 200,  // Poor (151-200)
+      5: 400   // Very Poor (201-500) - using 400 to represent upper range
     };
     
     return {
@@ -425,7 +430,6 @@ async function fetchNWSAlertsFallback(lat, lon) {
     });
     
     const forecastZone = pointResponse.data.properties.forecastZone;
-    const alertsUrl = forecastZone.replace('/zones/', '/alerts/active?zone=');
     
     // Fetch active alerts for the zone
     const alertsResponse = await axios.get(`https://api.weather.gov/alerts/active?zone=${forecastZone.split('/').pop()}`, {
@@ -439,11 +443,19 @@ async function fetchNWSAlertsFallback(lat, lon) {
     
     return alerts.map(alert => {
       const props = alert.properties;
+      // Validate dates before creating Date objects to avoid Invalid Date
+      const startDate = props.effective ? new Date(props.effective) : new Date();
+      const endDate = props.expires ? new Date(props.expires) : null;
+      
+      // Validate the dates are valid
+      const validStart = !isNaN(startDate.getTime()) ? startDate : new Date();
+      const validEnd = endDate && !isNaN(endDate.getTime()) ? endDate : null;
+      
       return {
         sender: props.senderName || 'National Weather Service',
         event: props.event || 'Weather Alert',
-        start: new Date(props.effective),
-        end: new Date(props.expires),
+        start: validStart,
+        end: validEnd || new Date(Date.now() + 24 * 60 * 60 * 1000), // Default to 24 hours from now if invalid
         description: props.description || props.headline || '',
         tags: props.tags || []
       };
@@ -682,7 +694,7 @@ export async function fetchAndStoreEnvironmentalData(city) {
         }
         
         // Also try to fetch PMD alerts for Pakistani cities
-        if (['Lahore', 'Karachi', 'Islamabad', 'Rawalpindi', 'Peshawar', 'Quetta', 'Multan', 'Faisalabad'].includes(city)) {
+    if (isPakistaniCity(city)) {
           try {
             const { storePMDAlerts } = await import('./pmdAlertsService.js');
             await storePMDAlerts(); // This will store alerts for all Pakistani cities

@@ -1,3 +1,6 @@
+// Import polyfills first (before any other imports that might use axios/undici)
+import './lib/polyfills.js';
+
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
@@ -12,12 +15,16 @@ import environmentRoutes from './routes/environment.js';
 import alertRoutes from './routes/alerts.js';
 import feedbackRoutes from './routes/feedback.js';
 import { checkAndMarkStaleData } from './services/reliabilityService.js';
+import { CONFIG, validateConfig } from './lib/config.js';
+import { errorHandler, notFoundHandler, asyncHandler } from './middleware/errorHandler.js';
+import { responseFormatter } from './middleware/responseFormatter.js';
+import { rateLimitMiddleware } from './middleware/rateLimiter.js';
 
 dotenv.config();
 
 const app = express();
-const PORT = process.env.PORT || 5000;
-const CHATBOT_PORT = process.env.CHATBOT_PORT || 8001;
+let server = null; // Will hold the HTTP server instance
+const PORT = CONFIG.PORT;
 
 // Get the directory of the current file
 const __filename = fileURLToPath(import.meta.url);
@@ -25,57 +32,228 @@ const __dirname = dirname(__filename);
 
 // Path to the Python chatbot backend
 const chatbotPath = join(__dirname, '..', 'Chatbot', 'backend');
-const chatbotMainFile = join(chatbotPath, 'main.py');
+const chatbotHandlerFile = join(chatbotPath, 'chat_handler.py');
 
 // Middleware
-app.use(cors());
-app.use(express.json());
+// CORS configuration - allow frontend origins
+app.use(cors({
+  origin: function (origin, callback) {
+    // Allow requests with no origin (like mobile apps or curl requests)
+    if (!origin) return callback(null, true);
+    
+    // In development, allow all origins
+    if (CONFIG.NODE_ENV !== 'production') {
+      return callback(null, true);
+    }
+    
+    // In production, check against allowed origins
+    const isAllowed = CONFIG.ALLOWED_ORIGINS.some(allowedOrigin => {
+      // Exact match
+      if (origin === allowedOrigin) return true;
+      // Wildcard support (e.g., "https://*.vercel.app")
+      if (allowedOrigin.includes('*')) {
+        const pattern = allowedOrigin.replace(/\*/g, '.*');
+        const regex = new RegExp(`^${pattern}$`);
+        return regex.test(origin);
+      }
+      // Auto-allow Vercel preview deployments if production Vercel URL is configured
+      // This handles preview deployments like "https://project-xyz.vercel.app" 
+      // when production URL like "https://project.vercel.app" is in allowed origins
+      if (allowedOrigin.includes('.vercel.app') && origin.includes('.vercel.app')) {
+        return true;
+      }
+      return false;
+    });
+    
+    if (isAllowed) {
+      callback(null, true);
+    } else {
+      console.warn(`CORS: Blocked origin "${origin}". Allowed origins: ${CONFIG.ALLOWED_ORIGINS.join(', ')}`);
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
+  credentials: true
+}));
+
+// Limit JSON payloads to reduce abuse
+app.use(express.json({ limit: CONFIG.JSON_PAYLOAD_LIMIT }));
+
+// Add response formatting helpers
+app.use(responseFormatter);
 
 // Routes
 app.use('/api/environment', environmentRoutes);
 app.use('/api/alerts', alertRoutes);
 app.use('/api/feedback', feedbackRoutes);
 
-// Chat API proxy - forward requests to Python FastAPI server
-app.post('/api/chat', async (req, res) => {
-  try {
-    const response = await axios.post(`http://localhost:${CHATBOT_PORT}/chat`, req.body, {
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      timeout: 30000, // 30 second timeout for AI responses
-    });
-    res.json(response.data);
-  } catch (error) {
-    console.error('Error proxying chat request:', error.message);
-    if (error.code === 'ECONNREFUSED') {
-      res.status(503).json({
+// 404 handler (must be after all routes)
+app.use(notFoundHandler);
+
+// Error handler (must be last)
+app.use(errorHandler);
+
+// Chat API - calls Python script directly
+app.post('/api/chat', 
+  // Rate limiting middleware
+  rateLimitMiddleware({
+    limit: CONFIG.CHAT_RATE_LIMIT,
+    message: 'Rate limit exceeded for chat endpoint',
+  }),
+  asyncHandler(async (req, res, next) => {
+    // Optional shared secret to protect chatbot from open abuse
+    const configuredToken = CONFIG.CHAT_API_TOKEN;
+    if (configuredToken) {
+      const provided = req.headers['x-chat-token'] || req.query.token;
+      if (!provided || provided !== configuredToken) {
+        return res.status(401).json({ error: 'Unauthorized chat request' });
+      }
+    }
+    
+    // Check if chatbot is enabled
+    if (process.env.ENABLE_CHATBOT === 'false') {
+      return res.status(503).json({
         error: 'Chat service unavailable',
-        detail: 'The chatbot backend is not running. Please check the server logs.',
-      });
-    } else if (error.response) {
-      res.status(error.response.status).json(error.response.data);
-    } else {
-      res.status(500).json({
-        error: 'Chat service error',
-        detail: error.message,
+        detail: 'Chatbot is disabled. Set ENABLE_CHATBOT=true to enable.',
       });
     }
-  }
-});
+    
+    const { message } = req.body;
+    
+    if (!message || !message.trim()) {
+      return res.status(400).json({ error: 'Message cannot be empty' });
+    }
+    
+    try {
+      // Determine Python command based on platform
+      const pythonCommand = process.platform === 'win32' ? 'python' : 'python3';
+      
+      // Prepare input JSON
+      const inputData = JSON.stringify({ message: message.trim() });
+      
+      // Call Python script directly using spawn with stdin
+      const response = await new Promise((resolve, reject) => {
+        const pythonProcess = spawn(pythonCommand, [chatbotHandlerFile], {
+          cwd: chatbotPath,
+          stdio: ['pipe', 'pipe', 'pipe'],
+        });
+        
+        let stdout = '';
+        let stderr = '';
+        
+        // Set timeout
+        const timeout = setTimeout(() => {
+          pythonProcess.kill('SIGTERM');
+          reject(new Error('Chatbot response timeout'));
+        }, CONFIG.LONG_API_TIMEOUT);
+        
+        // Collect stdout
+        pythonProcess.stdout.on('data', (data) => {
+          stdout += data.toString();
+        });
+        
+        // Collect stderr
+        pythonProcess.stderr.on('data', (data) => {
+          stderr += data.toString();
+        });
+        
+        // Handle process completion
+        pythonProcess.on('close', (code) => {
+          clearTimeout(timeout);
+          
+          if (code !== 0) {
+            reject(new Error(`Python script exited with code ${code}: ${stderr || 'Unknown error'}`));
+            return;
+          }
+          
+          // Log warnings but don't fail
+          if (stderr && !stderr.includes('Warning')) {
+            console.warn('Python script stderr:', stderr);
+          }
+          
+          try {
+            const parsed = JSON.parse(stdout.trim());
+            resolve(parsed);
+          } catch (parseError) {
+            console.error('Failed to parse Python response:', stdout);
+            reject(new Error('Invalid response from chatbot'));
+          }
+        });
+        
+        // Handle errors
+        pythonProcess.on('error', (error) => {
+          clearTimeout(timeout);
+          if (error.code === 'ENOENT') {
+            reject(new Error('Python is not installed or not found in PATH'));
+          } else {
+            reject(error);
+          }
+        });
+        
+        // Send input data
+        pythonProcess.stdin.write(inputData);
+        pythonProcess.stdin.end();
+      });
+      
+      // Check for errors in response
+      if (response.error) {
+        return res.status(500).json({
+          error: response.error,
+          detail: 'Error generating chatbot response',
+        });
+      }
+      
+      // Return successful response
+      res.json({
+        reply: response.reply || '',
+        metadata: response.metadata || null,
+      });
+      
+    } catch (error) {
+      console.error('Error calling chatbot:', error.message);
+      
+      // Handle specific error cases
+      if (error.code === 'ENOENT') {
+        return res.status(503).json({
+          error: 'Chat service unavailable',
+          detail: 'Python is not installed or not found in PATH. Please install Python 3.8+ and ensure it is accessible.',
+        });
+      }
+      
+      if (error.code === 'ETIMEDOUT' || error.signal === 'SIGTERM') {
+        return res.status(504).json({
+          error: 'Chat service timeout',
+          detail: 'The chatbot took too long to respond. Please try again.',
+        });
+      }
+      
+      // Generic error
+      return res.status(500).json({
+        error: 'Error generating chatbot response',
+        detail: error.message || 'Unknown error occurred',
+      });
+    }
+  })
+);
 
 // Health check
 app.get('/health', (req, res) => {
   res.json({ status: 'ok', message: 'Eco Sense API is running' });
 });
 
+// Track running cron jobs to avoid overlaps
+let isCollectingData = false;
+let isCheckingStale = false;
+let isFetchingPMD = false;
+
 // Scheduled task: Fetch and store data every 10 minutes
-cron.schedule('*/10 * * * *', async () => {
-  if (process.env.NODE_ENV !== 'production') {
-    console.log('Running scheduled data collection...');
-  }
+cron.schedule(CONFIG.DATA_COLLECTION_CRON, async () => {
+  if (isCollectingData) return;
+  isCollectingData = true;
   try {
-    const cities = process.env.CITIES?.split(',') || ['Lahore'];
+    if (process.env.NODE_ENV !== 'production') {
+      console.log('Running scheduled data collection...');
+    }
+    const cities = CONFIG.DEFAULT_CITIES;
     for (const city of cities) {
       await fetchAndStoreEnvironmentalData(city.trim());
     }
@@ -84,11 +262,15 @@ cron.schedule('*/10 * * * *', async () => {
     }
   } catch (error) {
     console.error('Error in scheduled data collection:', error);
+  } finally {
+    isCollectingData = false;
   }
 });
 
 // Scheduled task: Check and mark stale data every 5 minutes
-cron.schedule('*/5 * * * *', async () => {
+cron.schedule(CONFIG.STALE_CHECK_CRON, async () => {
+  if (isCheckingStale) return;
+  isCheckingStale = true;
   try {
     await checkAndMarkStaleData();
   } catch (error) {
@@ -96,15 +278,19 @@ cron.schedule('*/5 * * * *', async () => {
     if (!error.message?.includes('Can\'t reach database')) {
       console.error('Error checking stale data:', error);
     }
+  } finally {
+    isCheckingStale = false;
   }
 });
 
 // Scheduled task: Fetch PMD alerts every 30 minutes
-cron.schedule('*/30 * * * *', async () => {
-  if (process.env.NODE_ENV !== 'production') {
-    console.log('Fetching PMD weather alerts...');
-  }
+cron.schedule(CONFIG.PMD_ALERTS_CRON, async () => {
+  if (isFetchingPMD) return;
+  isFetchingPMD = true;
   try {
+    if (process.env.NODE_ENV !== 'production') {
+      console.log('Fetching PMD weather alerts...');
+    }
     const { storePMDAlerts } = await import('./services/pmdAlertsService.js');
     const stored = await storePMDAlerts();
     if (process.env.NODE_ENV !== 'production' && stored.length > 0) {
@@ -115,63 +301,20 @@ cron.schedule('*/30 * * * *', async () => {
     if (process.env.NODE_ENV !== 'production') {
       console.warn('Could not fetch PMD alerts:', error.message);
     }
+  } finally {
+    isFetchingPMD = false;
   }
 });
 
-// Start Python chatbot server
-let chatbotProcess = null;
-
-function startChatbotServer() {
-  // Skip chatbot in production (Railway deployment)
-  // Chatbot should be deployed separately or use a different service
-  if (process.env.NODE_ENV === 'production' || process.env.RAILWAY_ENVIRONMENT) {
-    console.log('⚠️  Chatbot server disabled in production');
-    console.log('💡 Deploy chatbot separately or use a cloud service for AI features');
-    return;
-  }
-
-  console.log('🤖 Starting chatbot backend...');
-  
-  // Check if Python is available
-  const pythonCommand = process.platform === 'win32' ? 'python' : 'python3';
-  
-  try {
-    chatbotProcess = spawn(pythonCommand, ['-m', 'uvicorn', 'main:app', '--host', '0.0.0.0', '--port', CHATBOT_PORT.toString()], {
-      cwd: chatbotPath,
-      stdio: 'inherit',
-      shell: true,
-    });
-
-    chatbotProcess.on('error', (error) => {
-      console.error('❌ Failed to start chatbot server:', error.message);
-      console.error('⚠️  Chatbot features will be unavailable, but main API will continue running');
-      console.error('💡 To fix: Make sure Python and uvicorn are installed. Run: pip install -r requirements.txt');
-      chatbotProcess = null; // Don't try to restart if spawn failed
-    });
-
-    chatbotProcess.on('exit', (code) => {
-      if (code !== null && code !== 0 && chatbotProcess !== null) {
-        console.error(`❌ Chatbot server exited with code ${code}`);
-        console.log('🔄 Attempting to restart chatbot server in 5 seconds...');
-        chatbotProcess = null;
-        setTimeout(startChatbotServer, 5000);
-      }
-    });
-
-    // Wait a bit for the server to start
-    setTimeout(() => {
-      if (chatbotProcess && !chatbotProcess.killed && process.env.NODE_ENV !== 'production') {
-        console.log(`✅ Chatbot backend should be running on port ${CHATBOT_PORT}`);
-      }
-    }, 2000);
-  } catch (error) {
-    console.error('❌ Error starting chatbot server:', error.message);
-    console.error('⚠️  Chatbot features will be unavailable, but main API will continue running');
-  }
-}
+// Chatbot is now integrated directly - no separate server needed
+// Python scripts are called on-demand when /api/chat is accessed
 
 // Test database connection (non-blocking - server will start even if DB fails)
 async function startServer() {
+  // Validate configuration
+  const configWarnings = validateConfig();
+  configWarnings.forEach(warning => console.warn(warning));
+  
   // Try to connect to database, but don't block server startup
   console.log('🔍 Testing database connection...');
   try {
@@ -190,14 +333,18 @@ async function startServer() {
   }
   
   // Start Express server (always, even if DB connection failed)
-  app.listen(PORT, () => {
+  server = app.listen(PORT, () => {
     console.log(`🚀 Eco Sense API server running on port ${PORT}`);
     console.log(`📊 Health check: http://localhost:${PORT}/health`);
     console.log(`💬 Chat API: http://localhost:${PORT}/api/chat`);
     console.log(`🌍 Environment API: http://localhost:${PORT}/api/environment`);
     
-    // Start the Python chatbot server (non-blocking)
-    startChatbotServer();
+    // Chatbot is integrated directly - Python scripts called on-demand
+    if (process.env.ENABLE_CHATBOT !== 'false') {
+      console.log(`🤖 Chatbot: Integrated (Python called on-demand)`);
+    } else {
+      console.log(`⚠️  Chatbot: Disabled (set ENABLE_CHATBOT=true to enable)`);
+    }
   });
 }
 
@@ -209,23 +356,13 @@ const shutdown = async (signal) => {
   console.log(`🛑 Received ${signal}, shutting down gracefully...`);
   
   // Stop accepting new requests
-  if (app) {
-    app.close(() => {
+  if (server) {
+    server.close(() => {
       console.log('✅ HTTP server closed');
     });
   }
   
-  // Kill chatbot process
-  if (chatbotProcess && !chatbotProcess.killed) {
-    chatbotProcess.kill('SIGTERM');
-    // Give it a moment to shut down gracefully
-    setTimeout(() => {
-      if (!chatbotProcess.killed) {
-        chatbotProcess.kill('SIGKILL');
-      }
-      console.log('✅ Chatbot server stopped');
-    }, 2000);
-  }
+  // No chatbot process to kill - it's integrated directly
   
   // Disconnect from database
   try {

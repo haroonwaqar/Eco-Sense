@@ -81,7 +81,9 @@ Response:"""
         response = f"**Current Air Quality in {city}:**\n\n"
         response += f"**AQI: {aqi}** ({aqi_status})\n\n"
         response += ai_response
-        
+        # Suggest dashboard links
+        response += f"\n\n📊 For detailed charts, open the History page at `/history?city={city}&range=30d`."
+        response += f"\n🚨 To review alerts, see `/alerts?city={city}`."
         return response
     
     def _generate_weather_response(self, context: Dict[str, Any]) -> str:
@@ -103,6 +105,7 @@ Data:
 Keep it to 2-3 sentences, be conversational and helpful."""
         
         ai_response = self.ai_model.generate_reply(prompt)
+        ai_response += f"\n\n📊 For full environmental details, open `/history?city={city}&range=7d`."
         return ai_response
     
     def _generate_alert_explanation(self, context: Dict[str, Any]) -> str:
@@ -145,7 +148,7 @@ Guidelines:
         response += f"**Alert:** {latest_alert.get('message', 'N/A')}\n"
         response += f"**Severity:** {latest_alert.get('severity', 'N/A')}\n\n"
         response += ai_response
-        
+        response += f"\n\n🚨 You can review all alerts visually at `/alerts?city={city}`."
         return response
     
     def _generate_comparison_response(self, context: Dict[str, Any]) -> str:
@@ -210,7 +213,7 @@ Provide a brief analysis of these trends in 3-4 sentences. Be factual and helpfu
         response += f"**Average Temperature:** {summary.get('averageTemperature', 'N/A')}°C\n"
         response += f"**Average Humidity:** {summary.get('averageHumidity', 'N/A')}%\n\n"
         response += ai_response
-        
+        response += f"\n\n📊 For interactive charts, open `/history?city={city}&range={days}d` in the dashboard."
         return response
     
     def _generate_safety_response(self, context: Dict[str, Any]) -> str:
@@ -261,7 +264,9 @@ Provide a brief analysis of these trends in 3-4 sentences. Be factual and helpfu
         prompt = f"""You are EcoSense. Provide 2-3 additional practical safety tips for {city} with AQI {aqi} and temperature {temp}°C. Be concise and actionable."""
         ai_tips = self.ai_model.generate_reply(prompt)
         
-        return f"**Safety Recommendations for {city}:**\n\n" + "\n".join(recommendations) + "\n\n💡 **Additional Tips:**\n" + ai_tips
+        tail = f"**Safety Recommendations for {city}:**\n\n" + "\n".join(recommendations) + "\n\n💡 **Additional Tips:**\n" + ai_tips
+        tail += f"\n\n📊 You can also monitor conditions visually at `/` (dashboard) and `/alerts?city={city}`."
+        return tail
     
     def _generate_general_response(self, context: Dict[str, Any]) -> str:
         """Generate response for general info queries"""

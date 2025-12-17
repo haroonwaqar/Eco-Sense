@@ -1,28 +1,9 @@
 import prisma from '../lib/prisma.js';
+import { isPakistaniCity } from '../lib/cities.js';
+import { CONFIG } from '../lib/config.js';
 
-// Alert thresholds
-const ALERT_THRESHOLDS = {
-  aqi: {
-    warning: 100,
-    critical: 150,
-    hazardous: 200
-  },
-  temperature: {
-    warning: { min: 5, max: 35 },
-    critical: { min: 0, max: 40 },
-    hazardous: { min: -10, max: 45 }
-  },
-  humidity: {
-    warning: { min: 20, max: 80 },
-    critical: { min: 10, max: 90 },
-    hazardous: { min: 5, max: 95 }
-  },
-  rainfall: {
-    warning: 10, // mm per hour
-    critical: 25,
-    hazardous: 50
-  }
-};
+// Use thresholds from config
+const ALERT_THRESHOLDS = CONFIG.ALERT_THRESHOLDS;
 
 /**
  * Check if environmental data triggers any alerts
@@ -193,24 +174,43 @@ export async function checkAndCreateAlerts(environmentalData) {
     // Process alerts in batches to avoid overwhelming the database
     for (const alert of alerts) {
       try {
-        // Check if similar alert already exists (within last hour) to prevent duplicates
-        const oneHourAgo = new Date();
-        oneHourAgo.setHours(oneHourAgo.getHours() - 1);
-        
+        // Check if an unacknowledged alert of the same type already exists for this city
+        // This prevents duplicate alerts of the same category (e.g., multiple temperature alerts)
         const existing = await prisma.alert.findFirst({
           where: {
             city: alert.city,
             alertType: alert.alertType,
-            severity: alert.severity,
-            timestamp: {
-              gte: oneHourAgo
-            },
-            acknowledged: false
+            acknowledged: false,
+            source: 'system' // Only deduplicate system alerts, not national alerts
+          },
+          orderBy: {
+            timestamp: 'desc'
           }
         });
         
-        // Only create if no similar recent alert exists
-        if (!existing) {
+        if (existing) {
+          // Alert of this type already exists - update it if severity changed or if it's older than 6 hours
+          const sixHoursAgo = new Date();
+          sixHoursAgo.setHours(sixHoursAgo.getHours() - 6);
+          const existingTime = new Date(existing.timestamp);
+          
+          // Update if severity changed OR if alert is older than 6 hours (refresh the alert)
+          if (existing.severity !== alert.severity || existingTime < sixHoursAgo) {
+            const updated = await prisma.alert.update({
+              where: { id: existing.id },
+              data: {
+                severity: alert.severity,
+                message: alert.message,
+                value: alert.value,
+                threshold: alert.threshold,
+                timestamp: new Date() // Update timestamp to refresh the alert
+              }
+            });
+            createdAlerts.push(updated);
+          }
+          // If same severity and recent (within 6 hours), don't create/update - keep existing
+        } else {
+          // No existing alert of this type, create new one
           const created = await prisma.alert.create({
             data: alert
           });
@@ -252,7 +252,7 @@ export async function getActiveAlerts(city, hours = 24) {
   });
   
   // Filter out expired national alerts (those past their endTime)
-  return alerts.filter(alert => {
+  const activeAlerts = alerts.filter(alert => {
     // System alerts are always active if not acknowledged
     if (alert.source !== 'national') {
       return true;
@@ -265,6 +265,46 @@ export async function getActiveAlerts(city, hours = 24) {
     
     // If no endTime, assume it's still active
     return true;
+  });
+
+  // Deduplicate alerts by alertType - keep only one alert per category
+  // Priority: highest severity first, then most recent
+  const severityOrder = { 'hazardous': 3, 'critical': 2, 'warning': 1 };
+  const deduplicated = new Map();
+  
+  for (const alert of activeAlerts) {
+    const key = alert.alertType;
+    const existing = deduplicated.get(key);
+    
+    if (!existing) {
+      // No existing alert for this type, add it
+      deduplicated.set(key, alert);
+    } else {
+      // Compare severity - keep the one with higher severity
+      const existingSeverity = severityOrder[existing.severity] || 0;
+      const currentSeverity = severityOrder[alert.severity] || 0;
+      
+      if (currentSeverity > existingSeverity) {
+        // Current alert has higher severity, replace
+        deduplicated.set(key, alert);
+      } else if (currentSeverity === existingSeverity) {
+        // Same severity, keep the more recent one
+        const existingTime = new Date(existing.timestamp).getTime();
+        const currentTime = new Date(alert.timestamp).getTime();
+        if (currentTime > existingTime) {
+          deduplicated.set(key, alert);
+        }
+      }
+      // If existing has higher severity, keep it (do nothing)
+    }
+  }
+  
+  // Return deduplicated alerts as array, sorted by severity (highest first) then timestamp
+  return Array.from(deduplicated.values()).sort((a, b) => {
+    const severityDiff = (severityOrder[b.severity] || 0) - (severityOrder[a.severity] || 0);
+    if (severityDiff !== 0) return severityDiff;
+    // If same severity, most recent first
+    return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
   });
 }
 
@@ -293,7 +333,11 @@ export async function storeNationalWeatherAlerts(city, alerts) {
       
       if (existing) {
         // Update existing alert if end time changed
-        if (existing.endTime?.getTime() !== alert.end.getTime()) {
+        // Handle null endTime and validate Date objects
+        const existingEndTime = existing.endTime ? existing.endTime.getTime() : null;
+        const alertEndTime = alert.end && !isNaN(alert.end.getTime()) ? alert.end.getTime() : null;
+        
+        if (existingEndTime !== alertEndTime) {
           await prisma.alert.update({
             where: { id: existing.id },
             data: {

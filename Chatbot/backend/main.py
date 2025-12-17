@@ -7,6 +7,7 @@ This file sets up the FastAPI server and defines the /chat endpoint.
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+from typing import Any, Dict, Optional
 from climate_assistant import ClimateAssistant
 
 # Initialize FastAPI app
@@ -39,6 +40,7 @@ class ChatRequest(BaseModel):
 class ChatResponse(BaseModel):
     """Response model for chat endpoint"""
     reply: str  # The AI's reply
+    metadata: Optional[Dict[str, Any]] = None  # Optional structured metadata for UI
 
 @app.get("/")
 def root():
@@ -88,9 +90,12 @@ async def chat(request: ChatRequest):
         
         # Generate reply using the climate assistant
         # The assistant intelligently routes to weather, climate info, or AI model
-        reply = climate_assistant.generate_response(request.message)
-        
-        return ChatResponse(reply=reply)
+        result = climate_assistant.generate_response(request.message)
+        # Backward compatibility: allow plain string
+        if isinstance(result, str):
+            return ChatResponse(reply=result)
+
+        return ChatResponse(reply=result.get("reply", ""), metadata=result.get("metadata"))
         
     except Exception as e:
         # Log the error and return a user-friendly message

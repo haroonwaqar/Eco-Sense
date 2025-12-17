@@ -5,26 +5,40 @@ import prisma from './lib/prisma.js';
 dotenv.config();
 
 /**
- * Script to populate database with historical environmental data
- * Uses Open-Meteo API (FREE, no API key required)
+ * Shared runner to populate historical data.
+ * Options:
+ *  - daysBack: number of days to fetch
+ *  - cities: array of city names
+ *  - label: text for the header
+ *  - showDuration: include execution time in output
+ *  - showRange: include oldest/newest record dates
  */
-async function main() {
-  const cities = process.env.CITIES?.split(',') || ['Lahore', 'Karachi', 'Islamabad'];
-  const daysBack = parseInt(process.argv[2]) || 365; // Default: 365 days (1 year)
-  
-  console.log('🌱 Eco Sense - Historical Data Population');
+export async function runHistoricalPopulate({
+  daysBack,
+  cities = process.env.CITIES?.split(',') || ['Lahore', 'Karachi', 'Islamabad'],
+  label = 'Historical Data Population',
+  showDuration = false,
+  showRange = false
+}) {
+  const effectiveDaysBack = daysBack || parseInt(process.argv[2]) || 365;
+  const startTime = showDuration ? Date.now() : null;
+
+  console.log(`🌱 Eco Sense - ${label}`);
   console.log('==========================================\n');
-  console.log(`📅 Fetching last ${daysBack} days (${Math.round(daysBack / 30)} months) of historical data`);
+  console.log(`📅 Fetching last ${effectiveDaysBack} days (${Math.round(effectiveDaysBack / 30)} months) of historical data`);
   console.log(`🌍 Cities: ${cities.join(', ')}\n`);
   console.log('📡 Using Open-Meteo API (FREE, no API key required)\n');
   
-  if (daysBack > 180) {
+  if (effectiveDaysBack > 180) {
     console.log('⏳ This may take a while for large date ranges...\n');
   }
   
   try {
-    const results = await populateHistoricalDataForCities(cities, daysBack);
+    const results = await populateHistoricalDataForCities(cities, effectiveDaysBack);
     
+    const endTime = showDuration ? Date.now() : null;
+    const durationSeconds = showDuration && startTime ? Math.round((endTime - startTime) / 1000) : null;
+
     console.log('\n📊 Summary:');
     console.log('==========================================');
     let totalRecords = 0;
@@ -38,6 +52,29 @@ async function main() {
     });
     
     console.log(`\n✅ Total: ${totalRecords} historical records stored`);
+    if (durationSeconds !== null) {
+      console.log(`⏱️  Time taken: ${durationSeconds} seconds`);
+    }
+    
+    if (showRange) {
+      const [oldestRecord, newestRecord] = await Promise.all([
+        prisma.environmentalData.findFirst({
+          orderBy: { timestamp: 'asc' },
+          select: { timestamp: true, city: true }
+        }),
+        prisma.environmentalData.findFirst({
+          orderBy: { timestamp: 'desc' },
+          select: { timestamp: true, city: true }
+        })
+      ]);
+
+      if (oldestRecord && newestRecord) {
+        console.log('\n📅 Data Range:');
+        console.log(`   Oldest: ${oldestRecord.timestamp.toLocaleDateString()} (${oldestRecord.city})`);
+        console.log(`   Newest: ${newestRecord.timestamp.toLocaleDateString()} (${newestRecord.city})`);
+      }
+    }
+
     console.log('\n💡 You can now view historical data in the History page!');
     console.log('   http://localhost:3000/history\n');
     
@@ -49,5 +86,9 @@ async function main() {
   }
 }
 
-main();
+// If executed directly, run with CLI args
+if (process.argv[1] && process.argv[1].includes('populate-historical.js')) {
+  runHistoricalPopulate({ daysBack: parseInt(process.argv[2]) || 365 })
+    .catch(() => process.exit(1));
+}
 

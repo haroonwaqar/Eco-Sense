@@ -177,7 +177,7 @@ EcoSense is a full-stack environmental monitoring platform that provides real-ti
 - **pip** (Python package manager)
 - **PostgreSQL** database (local or cloud-hosted like Neon)
 - **OpenWeather API Key** ([Get one here](https://openweathermap.org/api)) - Required for chatbot weather features
-- **AQICN API Token** (optional, demo token available for development)
+- **AQICN API Token** (optional, API key provided)
 
 ### Installation
 
@@ -537,7 +537,7 @@ DATABASE_URL=postgresql://user:password@localhost:5432/ecosense?schema=public
 
 # API Keys
 OPENWEATHER_API_KEY=your_openweather_api_key_here
-AQICN_API_KEY=demo  # Optional: demo token works for development
+AQICN_API_KEY=9f1103726093bd307fee7132a2fc6bd3871ee23b
 
 # Server Configuration
 PORT=5000
