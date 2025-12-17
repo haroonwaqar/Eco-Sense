@@ -3,11 +3,12 @@
   "version": "1.0.0",
   "description": "EcoSense - Environmental Monitoring Platform",
   "scripts": {
-    "postinstall": "cd backend && npm install && npm run prisma:generate && cd ../Chatbot/backend && pip3 install --user -r requirements.txt || pip install --user -r requirements.txt || true"
+    "postinstall": "cd backend && npm install && npm run prisma:generate",
+    "install-python-deps": "cd Chatbot/backend && (python3 -m pip install --user -r requirements.txt || pip3 install --user -r requirements.txt || pip install --user -r requirements.txt || echo 'Python dependencies installation skipped')",
+    "check-python": "cd backend && node scripts/check-python.js"
   },
   "engines": {
-    "node": "18.x",
-    "python": "3.9"
+    "node": "18.x"
   }
 }
 

@@ -7,15 +7,23 @@ nixPkgs = ["nodejs-18_x", "python39", "pip39"]
 
 [phases.install]
 cmds = [
+  "echo '📦 Installing Node.js dependencies...'",
   "cd backend && npm install",
   "cd backend && npm run prisma:generate",
-  "cd Chatbot/backend && python3 -m pip install --user -r requirements.txt || pip3 install --user -r requirements.txt || pip install --user -r requirements.txt || true"
+  "echo '🐍 Checking Python installation...'",
+  "which python3 || which python || echo '⚠️  Python not found - will try to install'",
+  "python3 --version || python --version || echo '⚠️  Python version check failed'",
+  "echo '📦 Installing Python dependencies...'",
+  "cd Chatbot/backend && (python3 -m pip install --user -r requirements.txt || pip3 install --user -r requirements.txt || pip install --user -r requirements.txt || echo '⚠️  Python dependencies installation failed')",
+  "echo '✅ Build phase complete'"
 ]
 
 [phases.build]
 cmds = [
   "cd backend && npm run build || true",
-  "which python3 || which python || echo 'Python not found in PATH'"
+  "echo '🔍 Verifying Python installation...'",
+  "python3 --version && echo '✅ Python 3 found' || python --version && echo '✅ Python found' || echo '❌ Python not found in PATH'",
+  "which python3 && echo '✅ python3 command available' || which python && echo '✅ python command available' || echo '❌ Python command not in PATH'"
 ]
 
 [start]

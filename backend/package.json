@@ -20,7 +20,8 @@
     "populate-1year": "node populate-1year.js",
     "test:connection": "node test-connection.js",
     "test:api-keys": "node test-api-keys.js",
-    "test:pmd-alerts": "node scripts/test-pmd-alerts.js"
+    "test:pmd-alerts": "node scripts/test-pmd-alerts.js",
+    "check-python": "node scripts/check-python.js"
   },
   "keywords": ["environment", "monitoring", "api"],
   "author": "",
