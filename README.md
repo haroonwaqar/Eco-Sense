@@ -5,6 +5,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-007ACC?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Next.js](https://img.shields.io/badge/Next.js-000000?style=flat-square&logo=next.js&logoColor=white)](https://nextjs.org/)
 [![Node.js](https://img.shields.io/badge/Node.js-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org/)
+[![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-316192?style=flat-square&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![Prisma](https://img.shields.io/badge/Prisma-2D3748?style=flat-square&logo=prisma&logoColor=white)](https://www.prisma.io/)
 
@@ -33,10 +34,13 @@ EcoSense is a full-stack environmental monitoring platform that provides real-ti
 - **Real-Time Monitoring**: Live environmental data with automatic refresh every 60 seconds
 - **Multi-City Support**: Monitor and compare environmental conditions across 18+ cities worldwide
 - **Intelligent Alerts**: Automated detection and notification system for hazardous environmental conditions
+- **PMD Weather Alerts**: Integration with Pakistan Meteorological Department for official weather warnings
 - **Historical Analytics**: Comprehensive data visualization with customizable time ranges (7 days to 1 year)
 - **AI-Powered Chatbot**: Climate assistant with real-time weather data, climate information, and safety tips for Pakistan
+- **Emergency Information**: Dedicated emergency page with critical alerts and safety information
 - **User Feedback System**: Integrated feedback mechanism for continuous improvement
 - **Reliability Features**: Built-in error handling, stale data detection, and system failure logging
+- **Automated Data Collection**: Scheduled cron jobs fetch data every 10 minutes from multiple APIs
 
 ---
 
@@ -56,11 +60,14 @@ EcoSense is a full-stack environmental monitoring platform that provides real-ti
 - Sticky alert banners with severity-based styling
 - Alert acknowledgment and management
 - Comprehensive alert history with timeline view
+- **PMD Weather Alerts**: Integration with Pakistan Meteorological Department for official weather warnings
+- Multiple alert sources: System-generated alerts and National Weather Service alerts
 - Threshold-based alerting for:
   - Air Quality Index (AQI)
   - Temperature extremes
   - Humidity levels
   - Rainfall intensity
+- Emergency alerts with detailed descriptions and time ranges
 
 ### 📊 Historical Data Analytics
 
@@ -74,11 +81,15 @@ EcoSense is a full-stack environmental monitoring platform that provides real-ti
 ### 🤖 AI-Powered Climate Chatbot
 
 - **Real-time Weather Queries**: Ask about current weather conditions for any city in Pakistan
+- **EcoSense Data Integration**: Access real-time environmental data from EcoSense database (temperature, AQI, humidity, alerts)
+- **Historical Trends**: Query historical data and analytics (7 days to 1 year)
 - **Climate Information**: Get detailed information about Pakistan's climate patterns, seasons, and zones
 - **Safety Alerts & Tips**: Receive weather alerts, safety tips, and risk assessments
 - **Climate Change Insights**: Learn about climate change impacts and solutions specific to Pakistan
-- **Natural Language Processing**: Conversational AI powered by Hugging Face models
-- **Integrated Experience**: Seamlessly integrated into the main application
+- **Natural Language Processing**: Conversational AI powered by Hugging Face transformers
+- **Intent Detection**: Smart routing to weather services, climate knowledge, or AI model
+- **Safety Layer**: Built-in content filtering and response validation
+- **On-Demand Execution**: Python chatbot called directly from Node.js backend (no separate server needed)
 
 ### 💬 User Feedback System
 
@@ -119,12 +130,26 @@ EcoSense is a full-stack environmental monitoring platform that provides real-ti
 | **PostgreSQL** | Relational database | Latest |
 | **Prisma ORM** | Next-generation ORM | Latest |
 | **node-cron** | Task scheduler | Latest |
+| **Axios** | HTTP client for API calls | Latest |
+| **Cheerio** | HTML parsing for PMD alerts | Latest |
+
+### Chatbot Backend
+
+| Technology | Purpose | Version |
+|------------|---------|---------|
+| **Python** | Programming language | 3.8+ |
+| **FastAPI** | Modern Python web framework | Latest |
+| **Hugging Face Transformers** | AI/ML model library | Latest |
+| **PyTorch** | Deep learning framework | Latest |
+| **Pydantic** | Data validation | Latest |
+| **Uvicorn** | ASGI server | Latest |
 
 ### External APIs
 
-- **OpenWeather API**: Weather data (temperature, humidity, rainfall, conditions)
+- **OpenWeather API**: Weather data (temperature, humidity, rainfall, conditions, air pollution)
 - **AQICN API**: Air Quality Index data
 - **Open-Meteo API**: Historical weather data (free alternative)
+- **PMD (Pakistan Meteorological Department)**: Official weather alerts and warnings
 
 ---
 
@@ -139,14 +164,16 @@ EcoSense is a full-stack environmental monitoring platform that provides real-ti
 └─────────────────┘         └──────────────────┘         └──────────────┘
          │                           │
          │                           │
-         │                           ▼
-         │                  ┌──────────────────┐
-         │                  │                  │
-         │                  │  External APIs   │
-         │                  │  (OpenWeather,   │
-         │                  │   AQICN)         │
-         │                  │                  │
-         │                  └──────────────────┘
+         │                           ├──────────────┐
+         │                           │              │
+         │                           ▼              ▼
+         │                  ┌──────────────────┐  ┌──────────────────┐
+         │                  │                  │  │                  │
+         │                  │  External APIs   │  │  Python Chatbot   │
+         │                  │  (OpenWeather,   │  │  (On-Demand)     │
+         │                  │   AQICN, PMD)    │  │  (Hugging Face)  │
+         │                  │                  │  │                  │
+         │                  └──────────────────┘  └──────────────────┘
          │
          ▼
 ┌─────────────────┐
@@ -154,16 +181,26 @@ EcoSense is a full-stack environmental monitoring platform that provides real-ti
 │  Scheduled Jobs │
 │   (node-cron)   │
 │                 │
+│  • Data Fetch   │
+│    (every 10m)  │
+│  • Stale Check  │
+│    (every 5m)   │
+│  • PMD Alerts   │
+│    (every 30m)  │
+│                 │
 └─────────────────┘
 ```
 
 ### Data Flow
 
 1. **Data Collection**: Scheduled cron jobs fetch environmental data from external APIs every 10 minutes
-2. **Data Storage**: Collected data is stored in PostgreSQL with Prisma ORM
-3. **Alert Detection**: Automatic analysis triggers alerts for hazardous conditions
-4. **API Serving**: Express.js API serves data to the frontend
-5. **UI Rendering**: Next.js frontend displays data with real-time updates
+2. **PMD Alerts**: Separate cron job fetches official weather alerts from Pakistan Meteorological Department every 30 minutes
+3. **Data Storage**: Collected data is stored in PostgreSQL with Prisma ORM
+4. **Alert Detection**: Automatic analysis triggers alerts for hazardous conditions (system alerts + PMD alerts)
+5. **Stale Data Detection**: Background job checks and marks stale data every 5 minutes
+6. **API Serving**: Express.js API serves data to the frontend
+7. **Chatbot Integration**: Python chatbot is called on-demand via spawn process (no separate server)
+8. **UI Rendering**: Next.js frontend displays data with real-time updates
 
 ---
 
@@ -217,7 +254,7 @@ cd ../../backend
 npm run dev
 ```
 
-**Note**: The backend server automatically starts the Python chatbot server when you run `npm run dev` or `npm start`. The chatbot runs on port 8001 and is proxied through the main API at `/api/chat`.
+**Note**: The chatbot is integrated directly into the backend. Python scripts are called on-demand when `/api/chat` is accessed - no separate server process is needed. The backend spawns Python processes as needed.
 
 #### 3. Frontend Setup
 
@@ -242,12 +279,15 @@ npm run dev
 - **Frontend**: http://localhost:3000
 - **Backend API**: http://localhost:5000
 - **API Health Check**: http://localhost:5000/health
-- **Chatbot API**: http://localhost:5000/api/chat (proxied through main backend)
-- **Chatbot Direct**: http://localhost:8001 (internal, managed by backend)
+- **Chatbot API**: http://localhost:5000/api/chat (Python called on-demand)
 
 **Quick Start**: Simply run these two commands:
-1. `cd backend && npm run dev` - Starts both Express and Python chatbot servers
+1. `cd backend && npm run dev` - Starts Express server (chatbot called on-demand)
 2. `cd frontend && npm run dev` - Starts the Next.js frontend
+
+**Windows Users**: You can also use the convenience scripts:
+- `.\start-backend.ps1` - Starts the backend server
+- `.\start-frontend.ps1` - Starts the frontend server
 
 ---
 
@@ -451,9 +491,14 @@ Sends a message to the AI-powered climate assistant.
 
 **Supported Queries:**
 - Weather queries: "What's the weather in [city]?"
+- EcoSense data: "What's the current AQI in Lahore?" or "Show me alerts for Karachi"
+- Historical data: "What was the temperature trend in Islamabad last week?"
 - Climate information: "Tell me about Pakistan's climate"
 - Safety tips: "What should I do during a heatwave?"
 - Risk assessments: "Is there a flood risk in northern Pakistan?"
+- Climate change: "How is climate change affecting Pakistan?"
+
+**Rate Limiting**: 20 requests per minute per IP address
 
 ---
 
@@ -461,66 +506,111 @@ Sends a message to the AI-powered climate assistant.
 
 ```
 ECOSENSE/
-├── backend/
+├── backend/                          # Node.js/Express Backend
 │   ├── prisma/
-│   │   ├── migrations/              # Database migration files
-│   │   └── schema.prisma            # Prisma schema definition
+│   │   ├── migrations/               # Database migration files
+│   │   └── schema.prisma            # Prisma schema (EnvironmentalData, Alert, Feedback)
 │   ├── routes/
-│   │   ├── alerts.js                # Alert management routes
-│   │   ├── environment.js           # Environmental data routes
-│   │   └── feedback.js              # Feedback routes
+│   │   ├── alerts.js                # Alert management routes (GET, POST acknowledge)
+│   │   ├── environment.js           # Environmental data routes (current, history)
+│   │   └── feedback.js              # Feedback routes (POST, GET)
 │   ├── services/
-│   │   ├── alertService.js          # Alert detection logic
-│   │   ├── environmentService.js    # API integration & data fetching
-│   │   ├── historicalDataService.js # Historical data population
-│   │   └── reliabilityService.js    # Error handling & retry logic
-│   ├── server.js                    # Express server setup
+│   │   ├── alertService.js          # Alert detection logic & threshold checking
+│   │   ├── environmentService.js    # API integration & data fetching (OpenWeather, AQICN)
+│   │   ├── historicalDataService.js # Historical data population & aggregation
+│   │   ├── pmdAlertsService.js      # PMD weather alerts scraping & storage
+│   │   └── reliabilityService.js    # Error handling, retry logic, stale data detection
+│   ├── middleware/
+│   │   ├── errorHandler.js          # Global error handling middleware
+│   │   ├── rateLimiter.js           # Rate limiting middleware
+│   │   └── responseFormatter.js     # Response formatting middleware
+│   ├── lib/
+│   │   ├── config.js                # Centralized configuration
+│   │   ├── prisma.js                # Prisma client instance
+│   │   ├── validation.js            # Input validation utilities
+│   │   ├── errors.js                # Custom error classes
+│   │   ├── cities.js                # City data and utilities
+│   │   └── polyfills.js             # Polyfills for Node.js compatibility
+│   ├── scripts/
+│   │   └── test-pmd-alerts.js       # Test script for PMD alerts
+│   ├── server.js                    # Express server setup & chatbot integration
+│   ├── setup-database.js            # Database setup script
+│   ├── create-database.js          # Database creation script
+│   ├── collect-sample-data.js       # Sample data collection script
+│   ├── populate-historical.js       # Historical data population script
+│   ├── populate-1year.js            # 1-year data population script
+│   ├── test-connection.js            # Database connection test
+│   ├── test-api-keys.js             # API key validation test
 │   ├── package.json
+│   ├── Procfile                     # Railway deployment config
+│   ├── railway.json                 # Railway configuration
 │   └── .env.example
 │
-├── frontend/
-│   ├── app/
+├── frontend/                          # Next.js/React Frontend
+│   ├── app/                          # Next.js App Router
 │   │   ├── alerts/
-│   │   │   └── page.tsx             # Alerts page
+│   │   │   └── page.tsx             # Alerts page with timeline view
 │   │   ├── chat/
-│   │   │   └── page.tsx             # Chatbot page
+│   │   │   └── page.tsx             # Chatbot interface page
+│   │   ├── emergency/
+│   │   │   └── page.tsx             # Emergency alerts & safety information
 │   │   ├── feedback/
-│   │   │   └── page.tsx             # Feedback page
+│   │   │   └── page.tsx             # Feedback form page
 │   │   ├── history/
-│   │   │   └── page.tsx             # Historical analytics page
-│   │   ├── layout.tsx               # Root layout
-│   │   ├── page.tsx                 # Dashboard (home page)
-│   │   └── globals.css              # Global styles
+│   │   │   └── page.tsx             # Historical analytics with charts
+│   │   ├── layout.tsx               # Root layout with navigation
+│   │   ├── page.tsx                 # Dashboard (home page) with live stats
+│   │   └── globals.css              # Global styles & Tailwind imports
 │   ├── components/
 │   │   ├── chat/
-│   │   │   ├── ChatMessage.tsx      # Chat message component
-│   │   │   ├── MessageInput.tsx     # Message input component
-│   │   │   └── LoadingIndicator.tsx # Loading indicator
-│   │   ├── AlertBanner.tsx          # Alert notification component
-│   │   ├── DataStatusChip.tsx        # Data status indicator
-│   │   ├── FeedbackForm.tsx         # Feedback form component
-│   │   ├── LiveStatCard.tsx          # Stat card component
-│   │   ├── TopNavigation.tsx        # Navigation bar
-│   │   └── ui/                      # shadcn/ui components
+│   │   │   ├── ChatMessage.tsx      # Chat message display component
+│   │   │   ├── MessageInput.tsx     # Message input with send button
+│   │   │   └── LoadingIndicator.tsx # Loading spinner for chat
+│   │   ├── AlertBanner.tsx          # Alert notification banner component
+│   │   ├── DataStatusChip.tsx       # Data status indicator (Live/Stale/Error)
+│   │   ├── FeedbackForm.tsx         # Feedback form with rating & comments
+│   │   ├── LiveStatCard.tsx         # Stat card for dashboard metrics
+│   │   ├── CitySelector.tsx          # City selection dropdown
+│   │   ├── TopNavigation.tsx        # Top navigation bar
+│   │   └── ui/                       # shadcn/ui components
+│   │       └── card.tsx             # Card component
 │   ├── lib/
-│   │   ├── api.ts                   # API client functions
-│   │   └── utils.ts                 # Utility functions
+│   │   ├── api.ts                   # API client functions (axios wrappers)
+│   │   ├── constants.ts             # Application constants
+│   │   ├── environmentUtils.ts     # Environment data utilities
+│   │   ├── hazardDetection.tsx     # Hazard detection logic
+│   │   └── utils.ts                 # Utility functions (cn, etc.)
 │   ├── package.json
+│   ├── next.config.js               # Next.js configuration
+│   ├── tailwind.config.js           # Tailwind CSS configuration
+│   ├── tsconfig.json                 # TypeScript configuration
 │   └── .env.example
 │
-├── Chatbot/
-│   ├── backend/
-│   │   ├── main.py                  # FastAPI server
-│   │   ├── climate_assistant.py    # Main assistant logic
-│   │   ├── climate_knowledge.py    # Climate knowledge base
-│   │   ├── model.py                 # AI model wrapper
-│   │   ├── weather_service.py       # Weather API integration
-│   │   └── requirements.txt        # Python dependencies
-│   └── frontend/                    # (Legacy - now integrated into main frontend)
+├── Chatbot/                           # Python AI Chatbot Backend
+│   └── backend/
+│       ├── main.py                   # FastAPI server (optional standalone mode)
+│       ├── chat_handler.py          # Main chat handler (called by Node.js)
+│       ├── climate_assistant.py     # Core assistant logic & intent routing
+│       ├── intent_analyzer.py       # Intent detection (weather, climate, general)
+│       ├── context_builder.py       # Builds context from EcoSense database
+│       ├── ai_response_generator.py # AI response generation with Hugging Face
+│       ├── safety_layer.py          # Content filtering & safety checks
+│       ├── model.py                  # AI model wrapper (Hugging Face transformers)
+│       ├── weather_service.py       # Weather API integration
+│       ├── ecosense_service.py      # EcoSense API client
+│       ├── climate_knowledge.py     # Climate knowledge base for Pakistan
+│       ├── web_search_service.py    # Web search integration (optional)
+│       ├── requirements.txt         # Python dependencies
+│       ├── start.sh                 # Startup script
+│       └── .gitignore
 │
-├── README.md                         # This file
-├── SETUP.md                          # Detailed setup guide
-└── .gitignore
+├── README.md                          # This file - Project documentation
+├── DEPLOYMENT_GUIDE.md                # Deployment guide (Railway + Vercel)
+├── start-backend.ps1                  # Windows script to start backend
+├── start-frontend.ps1                 # Windows script to start frontend
+├── RAILWAY_URL.txt                    # Railway deployment URL (if deployed)
+├── package-lock.json                  # Root package lock (if any)
+└── .gitignore                         # Git ignore rules
 ```
 
 ---
@@ -541,11 +631,20 @@ AQICN_API_KEY=9f1103726093bd307fee7132a2fc6bd3871ee23b
 
 # Server Configuration
 PORT=5000
-CHATBOT_PORT=8001  # Port for Python chatbot server (managed automatically)
 NODE_ENV=development
+
+# CORS Configuration (for production)
+ALLOWED_ORIGINS=http://localhost:3000,https://your-frontend.vercel.app
 
 # Data Collection Configuration
 CITIES=Lahore,Karachi,Islamabad,London,New York,Tokyo
+
+# Chatbot Configuration
+ENABLE_CHATBOT=true  # Set to false to disable chatbot
+CHAT_API_TOKEN=optional_secret_token  # Optional: protect chatbot endpoint
+
+# Rate Limiting
+CHAT_RATE_LIMIT=20  # Requests per minute for chat endpoint
 ```
 
 **Note**: The chatbot backend requires Python dependencies. Install them with:
@@ -600,44 +699,65 @@ Add more cities by including them in the `CITIES` environment variable.
 - Build Command: `npm run build` (default)
 - Output Directory: `.next` (default)
 
-### Backend Deployment (Render/Railway)
+### Backend Deployment (Railway - Recommended)
 
-#### Option 1: Render
+1. **Create New Project**:
+   - Go to [railway.app](https://railway.app)
+   - Create new project from GitHub repository
+   - Select the `backend/` directory as the root
 
-1. **Create Web Service**:
-   - Go to [render.com](https://render.com)
-   - Create new "Web Service"
-   - Connect your GitHub repository
+2. **Add PostgreSQL Database**:
+   - Add PostgreSQL service to your project
+   - Copy the connection string (use the **pooled** connection if available)
+   - Add to environment variables as `DATABASE_URL`
 
-2. **Configure Build Settings**:
-   - **Build Command**: `cd backend && npm install && npm run prisma:generate`
-   - **Start Command**: `cd backend && npm start`
-   - **Environment**: Node
+3. **Configure Environment Variables**:
+   - Add all variables from `backend/.env`
+   - **Important**: Set `ALLOWED_ORIGINS` to your frontend URL
+   - Set `NODE_ENV=production`
+   - Use pooled Neon database URL if using Neon: `postgresql://...-pooler.../neondb?sslmode=require`
 
-3. **Add Environment Variables**:
-   - Copy all variables from `backend/.env`
-   - Add to Render's environment variables section
+4. **Deploy**:
+   - Railway will automatically detect `package.json` and deploy
+   - After deployment, run migrations: `railway run npm run prisma:migrate`
 
-4. **Set Up PostgreSQL Database**:
-   - Create new PostgreSQL database on Render
-   - Copy connection string to `DATABASE_URL`
-   - Run migrations: `npm run prisma:migrate`
+5. **Health Check**:
+   - Verify deployment: `https://your-backend.up.railway.app/health`
 
-#### Option 2: Railway
-
-1. Create new project on [railway.app](https://railway.app)
-2. Connect GitHub repository
-3. Add PostgreSQL service
-4. Configure environment variables
-5. Deploy
+**Note**: The chatbot runs on-demand (Python processes spawned by Node.js), so no separate deployment is needed. Ensure Python 3.8+ is available in the Railway environment.
 
 ### Database Migration
 
 After deployment, run database migrations:
 
 ```bash
+# Local development
 cd backend
 npm run prisma:migrate
+
+# Railway deployment
+railway run npm run prisma:migrate
+
+# Or via Railway CLI
+railway run --service backend npm run prisma:migrate
+```
+
+### Chatbot Deployment
+
+The chatbot is integrated directly into the backend and runs on-demand. No separate deployment is needed. However, ensure:
+
+1. **Python is available** in your deployment environment (Railway includes Python by default)
+2. **Dependencies are installed**: The backend will call Python scripts from `Chatbot/backend/`
+3. **Environment variables**: Set `OPENWEATHER_API_KEY` for weather features
+4. **Enable/Disable**: Set `ENABLE_CHATBOT=true` to enable, `false` to disable
+
+If you want to deploy the chatbot as a separate service (optional):
+
+```bash
+# Deploy Chatbot/backend/ as separate Railway service
+# Set ECOSENSE_API_URL to your main backend URL
+# Set OPENWEATHER_API_KEY
+# Start command: uvicorn main:app --host 0.0.0.0 --port $PORT
 ```
 
 ### Health Checks
@@ -706,9 +826,13 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 - [OpenWeather API](https://openweathermap.org/api) - Weather data provider
 - [AQICN](http://aqicn.org/api/) - Air quality data provider
 - [Open-Meteo](https://open-meteo.com/) - Free historical weather data
+- [Pakistan Meteorological Department (PMD)](https://www.pmd.gov.pk/) - Official weather alerts
+- [Hugging Face](https://huggingface.co/) - AI models and transformers library
 - [shadcn/ui](https://ui.shadcn.com/) - Beautiful UI components
 - [Recharts](https://recharts.org/) - Data visualization library
 - [Prisma](https://www.prisma.io/) - Next-generation ORM
+- [Railway](https://railway.app/) - Backend hosting platform
+- [Vercel](https://vercel.com/) - Frontend hosting platform
 
 ---
 
@@ -717,8 +841,8 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 For questions, issues, or contributions:
 
 - Open an issue on GitHub
-- Check the [documentation](SETUP.md)
-- Review the [FAQ](#) (coming soon)
+- Check the [Deployment Guide](DEPLOYMENT_GUIDE.md) for deployment instructions
+- Review the API documentation above
 
 ---
 
