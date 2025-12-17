@@ -3,7 +3,8 @@
 Single guide for local dev and production deploys (Railway + Vercel + optional chatbot).
 
 ## Prereqs
-- Node 18+, Python 3.8+ (for chatbot)
+- **Backend (Railway)**: Node 18+, Python 3.8+ (for chatbot)
+- **Frontend (Vercel)**: Node 18+ only (NO Python needed)
 - Neon PostgreSQL connection string (use the **pooled** one: hostname has `-pooler`)
 - API keys: OpenWeather (required), AQICN (optional). Get OpenWeather key from [openweathermap.org/api](https://openweathermap.org/api)
 
@@ -37,9 +38,13 @@ PORT=8001
 - Convenience scripts: `start-backend.ps1`, `start-frontend.ps1`
 
 ## Production Deploy
-**Backend → Railway**
+
+### Backend → Railway (Python Required)
+
+**Why Python?** The backend spawns Python processes on-demand when `/api/chat` is called. Python runs the chatbot scripts.
+
 1) New project → Deploy from GitHub → root directory (not `backend/`)
-2) **Important**: Railway will use `nixpacks.toml` in the root to install Python
+2) **Important**: Railway will use `nixpacks.toml` in the root to install Python 3.9
 3) Add env vars above (use pooled Neon URL)
 4) Set `ENABLE_CHATBOT=true` if you want chatbot enabled
 5) Deploy, then run: `railway run cd backend && npm run prisma:migrate`
@@ -52,10 +57,14 @@ PORT=8001
 - If Python is not found, check Railway logs for build errors
 - Alternative: Use Railway's Python buildpack by adding a `runtime.txt` file with `python-3.9`
 
-**Frontend → Vercel**
+### Frontend → Vercel (NO Python Needed)
+
+**Why No Python?** The frontend is just a Next.js/React app that makes HTTP requests to the backend API. It doesn't run any Python code.
+
 1) Import repo → root `frontend/`
 2) Set `NEXT_PUBLIC_API_URL` to your Railway URL
 3) Deploy → test `https://<frontend>`
+4) **No Python configuration needed** - Vercel only needs Node.js
 
 **Chatbot (optional)**
 - Deploy `Chatbot/backend/` as a separate service (Railway or elsewhere)

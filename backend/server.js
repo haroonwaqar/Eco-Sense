@@ -41,9 +41,18 @@ try {
   pythonCommand = findPythonCommandSync();
   if (pythonCommand) {
     console.log(`✅ Python detected: ${pythonCommand}`);
+    // Verify Python is accessible
+    try {
+      const version = execSync(`${pythonCommand} --version`, { encoding: 'utf8', timeout: 2000 });
+      console.log(`   Version: ${version.trim()}`);
+    } catch (e) {
+      // Ignore - Python command found, verification failed
+    }
   } else {
     console.warn('⚠️  Python not found. Chatbot will be unavailable.');
-    console.warn('💡 Install Python 3.8+ and ensure it is in PATH');
+    console.warn('💡 For Railway: Ensure service root directory is set to root (not backend/)');
+    console.warn('💡 This allows Railway to detect nixpacks.toml and install Python');
+    console.warn('💡 Check Railway Settings → Root Directory should be empty or "/"');
   }
 } catch (error) {
   console.warn('⚠️  Error detecting Python:', error.message);

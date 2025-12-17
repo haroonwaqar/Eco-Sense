@@ -1,0 +1,3 @@
+# Don't ignore nixpacks.toml - Railway needs it!
+!nixpacks.toml
+

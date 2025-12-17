@@ -1,0 +1,13 @@
+{
+  "name": "ecosense",
+  "version": "1.0.0",
+  "description": "EcoSense - Environmental Monitoring Platform",
+  "scripts": {
+    "postinstall": "cd backend && npm install && npm run prisma:generate && cd ../Chatbot/backend && pip3 install --user -r requirements.txt || pip install --user -r requirements.txt || true"
+  },
+  "engines": {
+    "node": "18.x",
+    "python": "3.9"
+  }
+}
+

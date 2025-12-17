@@ -682,15 +682,18 @@ Add more cities by including them in the `CITIES` environment variable.
 
 ### Frontend Deployment (Vercel - Recommended)
 
+**Note**: Vercel only needs Node.js - NO Python required. The frontend is a Next.js/React app that makes API calls to the backend.
+
 1. **Push to GitHub**: Ensure your code is in a GitHub repository
 
 2. **Import to Vercel**:
    - Go to [vercel.com](https://vercel.com)
    - Click "New Project"
    - Import your repository
+   - Set root directory to `frontend/`
 
 3. **Configure Environment Variables**:
-   - Add `NEXT_PUBLIC_API_URL` pointing to your backend API
+   - Add `NEXT_PUBLIC_API_URL` pointing to your backend API (Railway URL)
 
 4. **Deploy**: Vercel will automatically deploy on every push to main branch
 
@@ -698,33 +701,44 @@ Add more cities by including them in the `CITIES` environment variable.
 - Framework Preset: Next.js
 - Build Command: `npm run build` (default)
 - Output Directory: `.next` (default)
+- **No Python configuration needed** - Vercel only uses Node.js
 
 ### Backend Deployment (Railway - Recommended)
+
+**Note**: Railway needs BOTH Node.js AND Python. The backend spawns Python processes on-demand when `/api/chat` is called.
 
 1. **Create New Project**:
    - Go to [railway.app](https://railway.app)
    - Create new project from GitHub repository
-   - Select the `backend/` directory as the root
+   - **Important**: Select root directory (NOT `backend/`) - Railway needs access to `nixpacks.toml` in root
 
-2. **Add PostgreSQL Database**:
+2. **Python Installation**:
+   - Railway will automatically detect `nixpacks.toml` in the root directory
+   - This ensures Python 3.9 is installed during build
+   - Python dependencies are installed from `Chatbot/backend/requirements.txt`
+   - Verify in logs: Look for "✅ Python detected: python3" message
+
+3. **Add PostgreSQL Database**:
    - Add PostgreSQL service to your project
    - Copy the connection string (use the **pooled** connection if available)
    - Add to environment variables as `DATABASE_URL`
 
-3. **Configure Environment Variables**:
+4. **Configure Environment Variables**:
    - Add all variables from `backend/.env`
    - **Important**: Set `ALLOWED_ORIGINS` to your frontend URL
    - Set `NODE_ENV=production`
+   - Set `ENABLE_CHATBOT=true` to enable chatbot
    - Use pooled Neon database URL if using Neon: `postgresql://...-pooler.../neondb?sslmode=require`
 
-4. **Deploy**:
-   - Railway will automatically detect `package.json` and deploy
-   - After deployment, run migrations: `railway run npm run prisma:migrate`
+5. **Deploy**:
+   - Railway will automatically detect `nixpacks.toml` and install Python
+   - After deployment, run migrations: `railway run cd backend && npm run prisma:migrate`
 
-5. **Health Check**:
+6. **Health Check**:
    - Verify deployment: `https://your-backend.up.railway.app/health`
+   - Check logs for Python detection: "✅ Python detected: python3"
 
-**Note**: The chatbot runs on-demand (Python processes spawned by Node.js), so no separate deployment is needed. Ensure Python 3.8+ is available in the Railway environment.
+**Why Python in Railway?** The backend calls Python scripts (`Chatbot/backend/chat_handler.py`) on-demand when users chat. Python is NOT needed in Vercel (frontend).
 
 ### Database Migration
 
