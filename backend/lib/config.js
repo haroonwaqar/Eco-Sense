@@ -26,7 +26,7 @@ export const CONFIG = {
   
   // Timeouts (in milliseconds)
   API_TIMEOUT: 10000, // 10 seconds
-  LONG_API_TIMEOUT: 30000, // 30 seconds for AI responses
+  LONG_API_TIMEOUT: 120000, // 120 seconds for AI responses (first request downloads model)
   
   // Cron Schedules
   DATA_COLLECTION_CRON: '*/10 * * * *', // Every 10 minutes

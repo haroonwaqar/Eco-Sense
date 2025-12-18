@@ -25,6 +25,12 @@ WORKDIR /app/Chatbot/backend
 RUN pip3 install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu && \
     pip3 install --no-cache-dir -r requirements.txt
 
+# Pre-download the AI model during build to avoid timeout on first request
+RUN python3 -c "from transformers import AutoTokenizer, AutoModelForCausalLM; \
+    AutoTokenizer.from_pretrained('microsoft/DialoGPT-small'); \
+    AutoModelForCausalLM.from_pretrained('microsoft/DialoGPT-small'); \
+    print('Model pre-downloaded successfully')"
+
 # Go back to backend for running
 WORKDIR /app/backend
 
