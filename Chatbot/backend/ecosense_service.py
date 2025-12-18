@@ -131,7 +131,7 @@ class EcoSenseService:
                 "message": str(e)
             }
     
-    def compute_risk_score(self, current_data: Dict[str, Any] | None, alerts: list[Dict[str, Any]] | None = None) -> Dict[str, Any]:
+    def compute_risk_score(self, current_data: Optional[Dict[str, Any]], alerts: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
         """
         Compute a simple numeric risk score (0-100) and level based on
         AQI, temperature and active alerts. This is meant for UX display
