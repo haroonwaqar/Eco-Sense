@@ -44,14 +44,18 @@ def process_message(message: str):
     Returns:
         dict: Response with 'reply' and optional 'metadata'
     """
+    _dbg('process_message start', {'message': message[:50] if message else None}, 'H5')
     try:
         if not message or not message.strip():
             return {
                 "error": "Message cannot be empty"
             }
         
+        _dbg('getting assistant', None, 'H5')
         assistant = get_assistant()
+        _dbg('calling generate_response', None, 'H5')
         result = assistant.generate_response(message.strip())
+        _dbg('generate_response done', {'result_type': type(result).__name__}, 'H5')
         
         # Handle different return types
         if isinstance(result, str):
