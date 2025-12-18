@@ -10,11 +10,8 @@ import json
 
 # #region agent log
 def _dbg(msg, data=None, hyp='H2'):
-    try:
-        with open(r'd:\ECOSENSE\.cursor\debug.log', 'a') as f:
-            import time
-            f.write(json.dumps({'location':'chat_handler.py','message':msg,'data':data,'timestamp':int(time.time()*1000),'sessionId':'debug-session','hypothesisId':hyp})+'\n')
-    except: pass
+    import time
+    print(f"[DBG:{hyp}] {msg} | {json.dumps(data) if data else ''}", file=sys.stderr, flush=True)
 # #endregion
 
 _dbg('chat_handler start', {'argv': sys.argv}, 'H2')
