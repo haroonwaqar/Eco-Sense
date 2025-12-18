@@ -20,9 +20,10 @@ WORKDIR /app/backend
 RUN npm install
 RUN npm run prisma:generate
 
-# Install Python dependencies for chatbot
+# Install Python dependencies for chatbot (CPU-only PyTorch to reduce image size)
 WORKDIR /app/Chatbot/backend
-RUN pip3 install --no-cache-dir -r requirements.txt
+RUN pip3 install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu && \
+    pip3 install --no-cache-dir -r requirements.txt
 
 # Go back to backend for running
 WORKDIR /app/backend
