@@ -13,12 +13,12 @@ class ChatModel:
     Manages model loading, tokenization, and response generation.
     """
     
-    def __init__(self, model_name: str = "microsoft/DialoGPT-medium"):
+    def __init__(self, model_name: str = "microsoft/DialoGPT-small"):
         """
-        Initialize with DialoGPT-medium for conversational AI.
+        Initialize with DialoGPT-small for conversational AI (memory efficient).
         Alternative models you can try:
-        - "microsoft/DialoGPT-large" (better quality, more memory)
-        - "gpt2" (faster, less conversational)
+        - "microsoft/DialoGPT-medium" (better quality, more memory)
+        - "microsoft/DialoGPT-large" (best quality, most memory)
         - "distilgpt2" (lightweight, faster)
         """
         """
