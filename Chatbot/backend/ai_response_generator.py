@@ -19,17 +19,10 @@ class AIResponseGenerator:
         # Lazy load the AI model only if needed (disabled by default for memory)
         self._ai_model = None
     
-    @property
-    def ai_model(self):
-        """Lazy load AI model only when explicitly needed"""
-        if self._ai_model is None:
-            try:
-                from model import ChatModel
-                self._ai_model = ChatModel()
-            except Exception as e:
-                print(f"Warning: Could not load AI model: {e}")
-                self._ai_model = None
-        return self._ai_model
+    def _generate_ai_response(self, prompt: str) -> str:
+        """Generate AI response - disabled to avoid OOM, returns template"""
+        # AI model disabled due to Railway memory limits
+        return "Based on the environmental data, I recommend staying informed about current conditions."
     
     def generate_response(self, intent: Intent, context: Dict[str, Any]) -> str:
         """
@@ -88,7 +81,7 @@ Guidelines:
 
 Response:"""
         
-        ai_response = self.ai_model.generate_reply(prompt)
+        ai_response = self._generate_ai_response(prompt)
         
         # Format response
         response = f"**Current Air Quality in {city}:**\n\n"
@@ -117,7 +110,7 @@ Data:
 
 Keep it to 2-3 sentences, be conversational and helpful."""
         
-        ai_response = self.ai_model.generate_reply(prompt)
+        ai_response = self._generate_ai_response(prompt)
         ai_response += f"\n\n📊 For full environmental details, open `/history?city={city}&range=7d`."
         return ai_response
     
@@ -155,7 +148,7 @@ Guidelines:
 - Be factual and clear
 - Keep to 3-4 sentences"""
         
-        ai_response = self.ai_model.generate_reply(prompt)
+        ai_response = self._generate_ai_response(prompt)
         
         response = f"**Alert Explanation for {city}:**\n\n"
         response += f"**Alert:** {latest_alert.get('message', 'N/A')}\n"
@@ -190,7 +183,7 @@ Comparison: {comparison}
 
 Provide a brief, factual comparison in 2-3 sentences. Be clear and helpful."""
         
-        ai_response = self.ai_model.generate_reply(prompt)
+        ai_response = self._generate_ai_response(prompt)
         
         response = f"**Air Quality Comparison for {city}:**\n\n"
         response += f"**Today:** AQI {current_aqi}\n"
@@ -219,7 +212,7 @@ Summary:
 
 Provide a brief analysis of these trends in 3-4 sentences. Be factual and helpful."""
         
-        ai_response = self.ai_model.generate_reply(prompt)
+        ai_response = self._generate_ai_response(prompt)
         
         response = f"**Environmental Trends for {city} (Last {days} days):**\n\n"
         response += f"**Average AQI:** {summary.get('averageAQI', 'N/A')}\n"
@@ -275,7 +268,7 @@ Provide a brief analysis of these trends in 3-4 sentences. Be factual and helpfu
             recommendations.append("• **Wear light, loose clothing** and a hat")
         
         prompt = f"""You are EcoSense. Provide 2-3 additional practical safety tips for {city} with AQI {aqi} and temperature {temp}°C. Be concise and actionable."""
-        ai_tips = self.ai_model.generate_reply(prompt)
+        ai_tips = self._generate_ai_response(prompt)
         
         tail = f"**Safety Recommendations for {city}:**\n\n" + "\n".join(recommendations) + "\n\n💡 **Additional Tips:**\n" + ai_tips
         tail += f"\n\n📊 You can also monitor conditions visually at `/` (dashboard) and `/alerts?city={city}`."
@@ -288,7 +281,7 @@ Answer the user's question about climate, weather, or environmental conditions.
 
 Be helpful, factual, and friendly. Keep response to 3-4 sentences."""
         
-        return self.ai_model.generate_reply(prompt)
+        return self._generate_ai_response(prompt)
     
     def _generate_fallback_response(self, context: Dict[str, Any]) -> str:
         """Generate fallback response for unknown intents"""
