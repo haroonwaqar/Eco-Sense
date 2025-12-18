@@ -37,11 +37,19 @@ class ClimateAssistant:
         print("  - Safety Layer: Loading safety protocols...", file=sys.stderr)
         self.safety_layer = SafetyLayer()
         print("  - Fallback services: Initializing...", file=sys.stderr)
-        self.ai_model = ChatModel()
+        # Skip heavy AI model to avoid OOM on Railway - use template responses instead
+        self.ai_model = None
         self.weather_service = WeatherService()
         self.ecosense_service = EcoSenseService()
         self.web_search_service = WebSearchService()
         print("✅ EcoSense AI Climate Assistant ready!", file=sys.stderr)
+    
+    def _ai_generate(self, prompt: str) -> str:
+        """Generate AI response, with fallback if model not loaded"""
+        if self.ai_model is not None:
+            return self._ai_generate(prompt)
+        # Fallback: return a helpful template response
+        return "I'm here to help with climate and environmental questions. Could you please be more specific about what you'd like to know?"
     
     def detect_intent(self, message: str) -> str:
         """
@@ -247,7 +255,7 @@ class ClimateAssistant:
 
 Give 2-3 additional practical, actionable tips that complement the safety recommendations. Be friendly, concise, and focus on what they can do right now."""
         
-        ai_summary = self.ai_model.generate_reply(ai_prompt)
+        ai_summary = self._ai_generate(ai_prompt)
         
         return "\n".join(recommendations) + "\n\n💡 **Additional Tips:**\n" + ai_summary
     
@@ -364,7 +372,7 @@ Give 2-3 additional practical, actionable tips that complement the safety recomm
                         response += "💡 Try asking: 'Show me trends for " + city + "' or 'What are the alerts for " + city + "?'"
                         
                         # Add AI-generated tips
-                        ai_tips = self.ai_model.generate_reply(
+                        ai_tips = self._ai_generate(
                             f"You are EcoSense. A user asked about {city} and we successfully added it to our database. "
                             f"Provide 2-3 helpful tips about what they can do now with this city's data. Be friendly and encouraging."
                         )
@@ -385,7 +393,7 @@ Give 2-3 additional practical, actionable tips that complement the safety recomm
                             response += search_message
                             
                             # Add AI-generated summary
-                            ai_summary = self.ai_model.generate_reply(
+                            ai_summary = self._ai_generate(
                                 f"You are EcoSense. A user asked about '{city}' and we found information via web search. "
                                 f"Provide a brief, helpful summary of what we found and suggest that for accurate real-time "
                                 f"monitoring, they could try adding the city to our system. Be friendly and informative."
@@ -409,7 +417,7 @@ Give 2-3 additional practical, actionable tips that complement the safety recomm
                             response += "Try asking: 'What's the weather in Lahore?' or 'Show me data for Karachi'"
                             
                             # Use AI to provide a helpful response
-                            ai_response = self.ai_model.generate_reply(
+                            ai_response = self._ai_generate(
                                 f"You are EcoSense. A user asked about '{city}' which we couldn't find anywhere. "
                                 "Provide a friendly, helpful response suggesting they try a different city name "
                                 "or check the spelling. Be empathetic and helpful."
@@ -480,7 +488,7 @@ Current Data:
 
 Provide a brief, friendly summary and 2-3 practical tips based on these conditions. Be concise and helpful."""
                     
-                    ai_insights = self.ai_model.generate_reply(ai_context)
+                    ai_insights = self._ai_generate(ai_context)
                     env_message += "\n\n💡 Insights:\n" + ai_insights
             
             return response + env_message
@@ -496,13 +504,13 @@ Here is the factual information: {climate_info}
 
 Provide a helpful, friendly response that includes this information and adds context or helpful suggestions."""
                 
-                ai_response = self.ai_model.generate_reply(enhanced_prompt)
+                ai_response = self._ai_generate(enhanced_prompt)
                 return climate_info + "\n\n" + ai_response
             else:
                 # Use AI to answer general climate questions
                 climate_context = "You are a helpful climate assistant for Pakistan. Focus on Pakistan's climate, weather patterns, and climate change impacts. "
                 enhanced_message = climate_context + user_message
-                return self.ai_model.generate_reply(enhanced_message)
+                return self._ai_generate(enhanced_message)
         
         # Handle alerts queries - use EcoSense alerts
         elif intent == "alerts":
@@ -530,7 +538,7 @@ Provide a helpful, friendly response that includes this information and adds con
             if alerts:
                 hazardous_count = len([a for a in alerts if a.get("severity") == "hazardous" and not a.get("acknowledged")])
                 if hazardous_count > 0:
-                    ai_safety = self.ai_model.generate_reply(
+                    ai_safety = self._ai_generate(
                         f"You are EcoSense. There are {hazardous_count} hazardous environmental alerts active. "
                         "Provide 3-4 specific safety recommendations. Be clear and actionable."
                     )
@@ -577,7 +585,7 @@ Provide a helpful, friendly response that includes this information and adds con
             # Add AI-generated analysis
             if historical.get("data"):
                 stats = historical.get("summary", {})
-                ai_analysis = self.ai_model.generate_reply(
+                ai_analysis = self._ai_generate(
                     f"You are EcoSense. Analyze these environmental trends for {city} over the last {days} days: "
                     f"Average AQI: {stats.get('averageAQI', 'N/A')}, "
                     f"Average Temperature: {stats.get('averageTemperature', 'N/A')}°C. "
@@ -614,7 +622,7 @@ Provide a helpful, friendly response that includes this information and adds con
                     "you may lightly rephrase it to be friendly and clear, but keep all safety points:\n\n"
                     f"{risk_text}\n\nEcoSense:"
                 )
-                ai_reply = self.ai_model.generate_reply(prompt)
+                ai_reply = self._ai_generate(prompt)
                 return risk_text + "\n\n" + ai_reply
 
             # Fallback: generic safety advice via AI, but still focused on climate
@@ -625,7 +633,7 @@ Provide a helpful, friendly response that includes this information and adds con
                 "and focus on general safety guidance."
             )
             enhanced_message = alert_context + " " + user_message
-            return self.ai_model.generate_reply(enhanced_message)
+            return self._ai_generate(enhanced_message)
         
         # General conversation - use AI with EcoSense context
         else:
@@ -658,9 +666,10 @@ Provide a helpful, friendly response that includes this information and adds con
             context_parts.append("\nEcoSense:")
             
             enhanced_message = "\n".join(context_parts)
-            return self.ai_model.generate_reply(enhanced_message)
+            return self._ai_generate(enhanced_message)
     
     def reset_conversation(self):
         """Reset the conversation history"""
-        self.ai_model.reset_conversation()
+        if self.ai_model is not None:
+            self.ai_model.reset_conversation()
 
