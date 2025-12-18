@@ -48,6 +48,7 @@ function findPythonInNixPaths() {
 export async function findPythonCommand() {
   // List of Python commands to try (in order of preference)
   const pythonCommands = [
+    '/root/.nix-profile/bin/python3',
     'python3',
     'python',
     'python3.11',
@@ -107,6 +108,7 @@ export async function findPythonCommand() {
  */
 export function findPythonCommandSync() {
   const pythonCommands = [
+    '/root/.nix-profile/bin/python3',
     'python3',
     'python',
     'python3.11',
