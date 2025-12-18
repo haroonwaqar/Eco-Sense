@@ -6,6 +6,7 @@ Keeping this separate makes it easy to swap models or modify the generation logi
 
 from transformers import AutoTokenizer, AutoModelForCausalLM
 import torch
+import sys
 
 class ChatModel:
     """
@@ -27,7 +28,7 @@ class ChatModel:
         Args:
             model_name: Name of the Hugging Face model to use
         """
-        print(f"Loading model: {model_name}...")
+        print(f"Loading model: {model_name}...", file=sys.stderr)
         
         # Load the tokenizer (converts text to numbers the model understands)
         self.tokenizer = AutoTokenizer.from_pretrained(model_name)
@@ -47,7 +48,7 @@ class ChatModel:
         # In a production app, you'd want to manage this per user/session
         self.conversation_history = []
         
-        print("Model loaded successfully!")
+        print("Model loaded successfully!", file=sys.stderr)
     
     def generate_reply(self, user_message: str, max_length: int = 500) -> str:
         """

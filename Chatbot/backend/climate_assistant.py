@@ -26,21 +26,22 @@ class ClimateAssistant:
     
     def __init__(self):
         """Initialize the climate assistant with core architecture components"""
-        print("Initializing EcoSense AI Climate Assistant...")
-        print("  - Intent Analyzer: Detecting user intents...")
+        import sys
+        print("Initializing EcoSense AI Climate Assistant...", file=sys.stderr)
+        print("  - Intent Analyzer: Detecting user intents...", file=sys.stderr)
         self.intent_analyzer = IntentAnalyzer()
-        print("  - Context Builder: Connecting to EcoSense database...")
+        print("  - Context Builder: Connecting to EcoSense database...", file=sys.stderr)
         self.context_builder = ContextBuilder()
-        print("  - AI Response Generator: Initializing AI model...")
+        print("  - AI Response Generator: Initializing AI model...", file=sys.stderr)
         self.response_generator = AIResponseGenerator()
-        print("  - Safety Layer: Loading safety protocols...")
+        print("  - Safety Layer: Loading safety protocols...", file=sys.stderr)
         self.safety_layer = SafetyLayer()
-        print("  - Fallback services: Initializing...")
+        print("  - Fallback services: Initializing...", file=sys.stderr)
         self.ai_model = ChatModel()
         self.weather_service = WeatherService()
         self.ecosense_service = EcoSenseService()
         self.web_search_service = WebSearchService()
-        print("✅ EcoSense AI Climate Assistant ready!")
+        print("✅ EcoSense AI Climate Assistant ready!", file=sys.stderr)
     
     def detect_intent(self, message: str) -> str:
         """
