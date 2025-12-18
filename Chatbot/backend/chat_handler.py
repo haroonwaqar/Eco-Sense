@@ -7,7 +7,24 @@ It reads the message from stdin and outputs JSON response.
 
 import sys
 import json
-from climate_assistant import ClimateAssistant
+
+# #region agent log
+def _dbg(msg, data=None, hyp='H2'):
+    try:
+        with open(r'd:\ECOSENSE\.cursor\debug.log', 'a') as f:
+            import time
+            f.write(json.dumps({'location':'chat_handler.py','message':msg,'data':data,'timestamp':int(time.time()*1000),'sessionId':'debug-session','hypothesisId':hyp})+'\n')
+    except: pass
+# #endregion
+
+_dbg('chat_handler start', {'argv': sys.argv}, 'H2')
+
+try:
+    from climate_assistant import ClimateAssistant
+    _dbg('import ClimateAssistant success', None, 'H2')
+except Exception as e:
+    _dbg('import ClimateAssistant FAILED', {'error': str(e)}, 'H2')
+    raise
 
 # Initialize the climate assistant (will be loaded once)
 # We'll use a global variable to cache it
@@ -57,9 +74,11 @@ def process_message(message: str):
 
 def main():
     """Main entry point - reads from stdin, writes to stdout"""
+    _dbg('main() called', None, 'H3')
     try:
         # Read message from stdin
         input_data = sys.stdin.read()
+        _dbg('stdin read', {'len': len(input_data) if input_data else 0}, 'H3')
         
         if not input_data:
             # Try reading from command line argument as fallback

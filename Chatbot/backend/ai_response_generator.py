@@ -4,19 +4,32 @@ Generates human-readable responses from structured EcoSense data.
 Uses predefined response style rules and safety guidelines.
 """
 
-from typing import Dict, Any
-from model import ChatModel
+from typing import Dict, Any, Optional
 from intent_analyzer import Intent
 
 class AIResponseGenerator:
     """
     Generates AI responses based on structured context data.
     Ensures responses are explainable, safe, and based on real data.
+    Uses template-based responses to avoid heavy ML model dependencies.
     """
     
     def __init__(self):
         """Initialize the AI response generator"""
-        self.ai_model = ChatModel()
+        # Lazy load the AI model only if needed (disabled by default for memory)
+        self._ai_model = None
+    
+    @property
+    def ai_model(self):
+        """Lazy load AI model only when explicitly needed"""
+        if self._ai_model is None:
+            try:
+                from model import ChatModel
+                self._ai_model = ChatModel()
+            except Exception as e:
+                print(f"Warning: Could not load AI model: {e}")
+                self._ai_model = None
+        return self._ai_model
     
     def generate_response(self, intent: Intent, context: Dict[str, Any]) -> str:
         """

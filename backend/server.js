@@ -233,6 +233,9 @@ app.post('/api/chat',
       
       // Call Python script directly using spawn with stdin
       const response = await new Promise((resolve, reject) => {
+        // #region agent log
+        fetch('http://127.0.0.1:7242/ingest/0ee07657-28e5-4e17-948e-cf6823c6574b',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'server.js:236',message:'spawn python start',data:{pythonCommand,chatbotHandlerFile,chatbotPath},timestamp:Date.now(),sessionId:'debug-session',hypothesisId:'H1'})}).catch(()=>{});
+        // #endregion
         const pythonProcess = spawn(pythonCommand, [chatbotHandlerFile], {
           cwd: chatbotPath,
           stdio: ['pipe', 'pipe', 'pipe'],
@@ -250,16 +253,25 @@ app.post('/api/chat',
         // Collect stdout
         pythonProcess.stdout.on('data', (data) => {
           stdout += data.toString();
+          // #region agent log
+          fetch('http://127.0.0.1:7242/ingest/0ee07657-28e5-4e17-948e-cf6823c6574b',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'server.js:251',message:'python stdout chunk',data:{chunk:data.toString().slice(0,500)},timestamp:Date.now(),sessionId:'debug-session',hypothesisId:'H3'})}).catch(()=>{});
+          // #endregion
         });
         
         // Collect stderr
         pythonProcess.stderr.on('data', (data) => {
           stderr += data.toString();
+          // #region agent log
+          fetch('http://127.0.0.1:7242/ingest/0ee07657-28e5-4e17-948e-cf6823c6574b',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'server.js:257',message:'python stderr chunk',data:{chunk:data.toString().slice(0,500)},timestamp:Date.now(),sessionId:'debug-session',hypothesisId:'H2'})}).catch(()=>{});
+          // #endregion
         });
         
         // Handle process completion
-        pythonProcess.on('close', (code) => {
+        pythonProcess.on('close', (code, signal) => {
           clearTimeout(timeout);
+          // #region agent log
+          fetch('http://127.0.0.1:7242/ingest/0ee07657-28e5-4e17-948e-cf6823c6574b',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'server.js:261',message:'python close',data:{code,signal,stdoutLen:stdout.length,stderrLen:stderr.length,stderr:stderr.slice(0,1000)},timestamp:Date.now(),sessionId:'debug-session',hypothesisId:'H4'})}).catch(()=>{});
+          // #endregion
           
           if (code !== 0) {
             reject(new Error(`Python script exited with code ${code}: ${stderr || 'Unknown error'}`));
