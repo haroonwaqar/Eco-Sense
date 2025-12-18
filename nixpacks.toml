@@ -13,7 +13,7 @@ cmds = [
   "which python3 || which python || echo '⚠️  Python not found'",
   "python3 --version || python --version || echo '⚠️  Python version check failed'",
   "echo '📦 Installing Python dependencies...'",
-  "cd Chatbot/backend && python3 -m pip install --user -r requirements.txt",
+  "cd Chatbot/backend && pip3 install --user -r requirements.txt",
   "echo '✅ Build phase complete'"
 ]
 
