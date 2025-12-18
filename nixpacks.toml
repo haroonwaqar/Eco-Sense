@@ -1,6 +1,5 @@
 # Nixpacks configuration for Railway deployment
 # This ensures Python 3.8+ is available for the chatbot
-# Railway automatically detects this file in the root directory
 
 [phases.setup]
 nixPkgs = ["nodejs-18_x", "python3", "python3Packages.pip"]
@@ -11,10 +10,10 @@ cmds = [
   "cd backend && npm install",
   "cd backend && npm run prisma:generate",
   "echo '🐍 Checking Python installation...'",
-  "which python3 || which python || (echo '⚠️  Python not found - attempting manual installation...' && chmod +x install-python.sh && ./install-python.sh || echo '⚠️  Manual Python installation failed - will try during runtime')",
+  "which python3 || which python || echo '⚠️  Python not found'",
   "python3 --version || python --version || echo '⚠️  Python version check failed'",
   "echo '📦 Installing Python dependencies...'",
-  "cd Chatbot/backend && (python3 -m pip install --user -r requirements.txt || pip3 install --user -r requirements.txt || pip install --user -r requirements.txt || echo '⚠️  Python dependencies installation failed - will retry at runtime')",
+  "cd Chatbot/backend && python3 -m pip install --user -r requirements.txt",
   "echo '✅ Build phase complete'"
 ]
 
@@ -22,10 +21,8 @@ cmds = [
 cmds = [
   "cd backend && npm run build || true",
   "echo '🔍 Verifying Python installation...'",
-  "python3 --version && echo '✅ Python 3 found' || python --version && echo '✅ Python found' || echo '❌ Python not found in PATH'",
-  "which python3 && echo '✅ python3 command available' || which python && echo '✅ python command available' || echo '❌ Python command not in PATH'"
+  "python3 --version && echo '✅ Python 3 found' || python --version && echo '✅ Python found' || echo '❌ Python not found in PATH'"
 ]
 
 [start]
 cmd = "cd backend && npm start"
-
