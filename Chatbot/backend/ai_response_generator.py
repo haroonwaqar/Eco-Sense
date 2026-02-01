@@ -1,10 +1,4 @@
-"""
-AI Response Generator Module
-Generates human-readable responses from structured EcoSense data.
-Uses predefined response style rules and safety guidelines.
-"""
-
-from typing import Dict, Any, Optional
+from typing import Dict, Any
 from intent_analyzer import Intent
 
 class AIResponseGenerator:
@@ -15,12 +9,10 @@ class AIResponseGenerator:
     """
     
     def __init__(self):
-        """Initialize the AI response generator"""
-        # Lazy load the AI model only if needed (disabled by default for memory)
+        # load the AI model only if needed (disabled by default for memory)
         self._ai_model = None
     
     def _generate_ai_response(self, prompt: str) -> str:
-        """Generate AI response - disabled to avoid OOM, returns template"""
         # AI model disabled due to Railway memory limits
         return "Based on the environmental data, I recommend staying informed about current conditions."
     
