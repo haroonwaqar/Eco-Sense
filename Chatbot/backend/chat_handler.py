@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 Chat Handler - Direct Python script for Node.js integration
 This script can be called directly from Node.js without needing a FastAPI server.
