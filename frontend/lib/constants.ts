@@ -6,6 +6,7 @@ export const CITIES = [
   'Lahore',
   'Karachi',
   'Islamabad',
+  'Sialkot',
   'London',
   'New York',
   'Tokyo',
